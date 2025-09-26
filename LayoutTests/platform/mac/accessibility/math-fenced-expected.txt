@@ -10,10 +10,10 @@ AXRole: AXGroup AXSubrole: AXDocumentMath AXValue:
             AXRole: AXStaticText AXSubrole:  AXValue: 2
         AXRole: AXStaticText AXSubrole: AXMathSeparatorOperator AXValue: ,
         AXRole: AXGroup AXSubrole: AXMathIdentifier AXValue:
-            AXRole: AXStaticText AXSubrole:  AXValue: a
+            AXRole: AXStaticText AXSubrole:  AXValue: �
         AXRole: AXStaticText AXSubrole: AXMathSeparatorOperator AXValue: ;
         AXRole: AXGroup AXSubrole: AXMathIdentifier AXValue:
-            AXRole: AXStaticText AXSubrole:  AXValue: e
+            AXRole: AXStaticText AXSubrole:  AXValue: �
         AXRole: AXStaticText AXSubrole: AXMathFenceOperator AXValue: }
 PASS successfullyParsed is true
 

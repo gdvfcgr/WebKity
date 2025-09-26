@@ -1539,12 +1539,11 @@ CSSTextTransformMathAutoEnabled:
   status: testable
   category: css
   humanReadableName: "CSS text-transform: math-auto"
-  humanReadableDescription: "Enable the math-auto text transform."
+  humanReadableDescription: "Enable the math-auto text transform and replace the legacy mathvariant implementation."
   defaultValue:
     WebKitLegacy:
       default: false
     WebKit:
-      "PLATFORM(GTK) || PLATFORM(WPE)": true
       default: false
     WebCore:
       default: false
