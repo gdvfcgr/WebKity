@@ -55,6 +55,7 @@ static void applyUASheetBehaviorsToContext(CSSParserContext& context)
     context.propertySettings.supportHDRDisplayEnabled = true;
     context.propertySettings.viewTransitionsEnabled = true;
     context.propertySettings.cssFieldSizingEnabled = true;
+    context.cssMathDepthEnabled = true;
     context.propertySettings.cssMathDepthEnabled = true;
 #if HAVE(CORE_MATERIAL)
     context.propertySettings.useSystemAppearance = true;
@@ -118,6 +119,7 @@ CSSParserContext::CSSParserContext(const Document& document, const URL& sheetBas
     , cssConstrainedDynamicRangeLimitEnabled { document.settings().cssConstrainedDynamicRangeLimitEnabled() }
     , cssTextTransformMathAutoEnabled { document.settings().cssTextTransformMathAutoEnabled() }
     , webkitMediaTextTrackDisplayQuirkEnabled { document.quirks().needsWebKitMediaTextTrackDisplayQuirk() }
+    , cssMathDepthEnabled { document.settings().cssMathDepthEnabled() }
     , propertySettings { CSSPropertySettings { document.settings() } }
 {
 }
@@ -160,7 +162,8 @@ void add(Hasher& hasher, const CSSParserContext& context)
         | context.cssConstrainedDynamicRangeLimitEnabled    << 29
         | context.cssTextDecorationLineErrorValues          << 30
         | context.cssTextTransformMathAutoEnabled           << 31;
-    add(hasher, context.baseURL, context.charset, context.propertySettings, context.mode, bits);
+    uint32_t bits2 =  context.cssMathDepthEnabled           << 0;
+    add(hasher, context.baseURL, context.charset, context.propertySettings, context.mode, bits, bits2);
 }
 
 void CSSParserContext::setUASheetMode()
