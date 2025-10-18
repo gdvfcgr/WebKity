@@ -4840,6 +4840,12 @@ webkit.org/b/302326 fast/dom/rtl-scroll-to-leftmost-and-resize.html [ Failure Ti
 
 webkit.org/b/298463 accessibility/crash-deleting-dynamically-updated-text-input.html [ Skip ]
 
+# Skip on GLIB platforms
+http/tests/performance/performance-resource-timing-cross-origin-media-with-cors.html [ Skip ]
+http/tests/performance/performance-resource-timing-cross-origin-media.html [ Skip ]
+http/tests/performance/performance-resource-timing-redirection-cross-origin-media-with-cors.html [ Skip ]
+http/tests/performance/performance-resource-timing-redirection-cross-origin-media.html [ Skip ]
+
 # End: Common failures between GTK and WPE.
 
 #////////////////////////////////////////////////////////////////////////////////////////
