@@ -29,6 +29,7 @@
 
 #include "pas_large_heap.h"
 
+#include "pas_allocation_mode.h"
 #include "pas_bootstrap_free_heap.h"
 #include "pas_compute_summary_object_callbacks.h"
 #include "pas_heap.h"
@@ -40,7 +41,10 @@
 #include "pas_mte.h"
 #include "pas_page_malloc.h"
 #include "pas_probabilistic_guard_malloc_allocator.h"
+#include "pas_system_heap.h"
+#include "pas_zero_mode.h"
 #include <stdio.h>
+#include <stdlib.h>
 
 void pas_large_heap_construct(pas_large_heap* heap, bool is_megapage_heap)
 {
@@ -155,6 +159,52 @@ static pas_allocation_result allocate_impl(pas_large_heap* heap,
     return result;
 }
 
+static pas_allocation_result delegated_allocate_impl(size_t size,
+                                                     size_t alignment,
+                                                     pas_allocation_mode allocation_mode,
+                                                     const pas_heap_config* heap_config)
+{
+    pas_allocation_result result;
+
+    PAS_TESTING_ASSERT(pas_system_heap_is_enabled(heap_config->kind));
+    switch (allocation_mode) {
+    case pas_non_compact_allocation_mode:
+        result.begin = (uintptr_t)pas_system_heap_memalign(alignment ? alignment : 1, size);
+        break;
+    case pas_always_compact_allocation_mode:
+        result.begin = (uintptr_t)pas_system_heap_memalign_compact(alignment ? alignment : 1, size);
+        break;
+    case pas_maybe_compact_allocation_mode:
+        PAS_ASSERT_NOT_REACHED();
+        break;
+    }
+
+    if (!result.begin) {
+        result.did_succeed = false;
+        return result;
+    }
+    result.zero_mode = pas_zero_mode_may_have_non_zero;
+    result.did_succeed = true;
+
+    return result;
+}
+
+PAS_IGNORE_WARNINGS_BEGIN("unreachable-code")
+static bool should_delegate_user_allocation_to_system_malloc(size_t size,
+                                                             pas_allocation_mode allocation_mode,
+                                                             const pas_heap_config* heap_config)
+{
+    if (!PAS_MTE_IS_HARDENED)
+        return false;
+    if (size < PAS_MAX_MTE_TAGGABLE_OBJECT_SIZE)
+        return false;
+    return (pas_system_heap_is_enabled(heap_config->kind)
+            && heap_config->delegate_large_user_allocations
+            && heap_config->mmap_capability == pas_may_mmap
+            && allocation_mode == pas_non_compact_allocation_mode);
+}
+PAS_IGNORE_WARNINGS_END;
+
 pas_allocation_result
 pas_large_heap_try_allocate_and_forget(pas_large_heap* heap,
                                        size_t size,
@@ -172,13 +222,21 @@ pas_large_heap_try_allocate(pas_large_heap* heap,
                             size_t alignment,
                             pas_allocation_mode allocation_mode,
                             const pas_heap_config* heap_config,
-                            pas_physical_memory_transaction* transaction)
+                            pas_physical_memory_transaction* transaction,
+                            bool user_facing_allocation)
 {
+    PAS_UNUSED_PARAM(user_facing_allocation);
     pas_allocation_result result;
     pas_large_map_entry entry;
 
-    result = allocate_impl(
-        heap, &size, &alignment, allocation_mode, heap_config, transaction);
+    entry.delegated_to_system_malloc = user_facing_allocation
+        ? should_delegate_user_allocation_to_system_malloc(size, allocation_mode, heap_config)
+        : false;
+    if (entry.delegated_to_system_malloc)
+        result = delegated_allocate_impl(size, alignment, allocation_mode, heap_config);
+    else
+        result = allocate_impl(
+            heap, &size, &alignment, allocation_mode, heap_config, transaction);
     if (!result.did_succeed)
         return result;
 
@@ -207,6 +265,11 @@ bool pas_large_heap_try_deallocate(uintptr_t begin,
         }
 
         return false;
+    }
+
+    if (map_entry.delegated_to_system_malloc) {
+        pas_system_heap_free((void*)map_entry.begin);
+        return true;
     }
 
     PAS_PROFILE(LARGE_MAP_TOOK_ENTRY, heap_config, map_entry.begin, map_entry.end);
