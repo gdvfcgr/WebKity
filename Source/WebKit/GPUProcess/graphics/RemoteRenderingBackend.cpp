@@ -383,7 +383,7 @@ void RemoteRenderingBackend::cacheNativeImage(ShareableBitmap::Handle&& handle, 
     if (!bitmap)
         return;
 
-    auto image = NativeImage::create(bitmap->createPlatformImage(DontCopyBackingStore, ShouldInterpolate::Yes));
+    auto image = bitmap->createNativeImage(DontCopyBackingStore, ShouldInterpolate::Yes);
     if (!image)
         return;
 

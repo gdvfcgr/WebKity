@@ -37,11 +37,11 @@ namespace WebCore {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(NativeImage);
 
 #if !USE(CG)
-RefPtr<NativeImage> NativeImage::create(PlatformImagePtr&& platformImage)
+RefPtr<NativeImage> NativeImage::create(PlatformImagePtr&& platformImage, std::optional<HDRImageGainMap>&& hdrGainMap)
 {
     if (!platformImage)
         return nullptr;
-    return adoptRef(*new NativeImage(WTFMove(platformImage)));
+    return adoptRef(*new NativeImage(WTFMove(platformImage), WTFMove(hdrGainMap)));
 }
 
 RefPtr<NativeImage> NativeImage::createTransient(PlatformImagePtr&& image)
@@ -50,8 +50,9 @@ RefPtr<NativeImage> NativeImage::createTransient(PlatformImagePtr&& image)
 }
 #endif
 
-NativeImage::NativeImage(PlatformImagePtr&& platformImage)
+NativeImage::NativeImage(PlatformImagePtr&& platformImage, std::optional<HDRImageGainMap>&& hdrGainMap)
     : m_platformImage(WTFMove(platformImage))
+    , m_hdrGainMap(WTFMove(hdrGainMap))
 {
     computeHeadroom();
 }
@@ -65,6 +66,18 @@ NativeImage::~NativeImage()
 const PlatformImagePtr& NativeImage::platformImage() const
 {
     return m_platformImage;
+}
+
+#if !USE(CG)
+const PlatformImagePtr& NativeImage::platformImageForDrawing() const
+{
+    return platformImage();
+}
+#endif
+
+const std::optional<HDRImageGainMap>& NativeImage::hdrGainMap() const
+{
+    return m_hdrGainMap;
 }
 
 bool NativeImage::hasHDRContent() const

@@ -8284,6 +8284,38 @@ header: <WebCore/VideoTrackPrivate.h>
 
 #endif
 
+#if PLATFORM(COCOA)
+
+header: <WebCore/ShareableCVPixelBuffer.h>
+[CustomHeader] struct WebCore::CVPixelBufferPlaneInfo {
+    size_t baseAddressOffset;
+    size_t width;
+    size_t height;
+    size_t bytesPerRow;
+}
+
+[CustomHeader] class WebCore::ShareableCVPixelBufferConfiguration {
+    [Validator='m_size->width() > 0 && m_size->height() > 0'] WebCore::IntSize m_size;
+    unsigned pixelFormat();
+    unsigned bytesPerRow();
+    Vector<WebCore::CVPixelBufferPlaneInfo> m_planesInfo;
+    RetainPtr<CFDictionaryRef> m_attributes;
+}
+
+[CustomHeader, RValue] class WebCore::ShareableCVPixelBufferHandle {
+    WebCore::SharedMemoryHandle m_handle;
+    WebCore::ShareableCVPixelBufferConfiguration m_configuration;
+}
+
+header: <WebCore/ShareableHDRImageGainMap.h>
+[CustomHeader] class WebCore::ShareableHDRImageGainMap {
+    RetainPtr<CFDataRef> m_metadata;
+    std::optional<WebCore::ShareableCVPixelBufferHandle> createReadOnlyHDRGainMapHandle();
+    WebCore::DestinationColorSpace m_colorSpace;
+};
+
+#endif
+
 header: <WebCore/ShareableBitmap.h>
 [CustomHeader] class WebCore::ShareableBitmapConfiguration {
     [Validator='m_size->width() > 0 && m_size->height() > 0'] WebCore::IntSize m_size;
@@ -8295,6 +8327,7 @@ header: <WebCore/ShareableBitmap.h>
     [Validator='*bytesPerRow >= m_size->width() * *bytesPerPixel'] unsigned bytesPerRow();
 #if USE(CG)
     CGBitmapInfo m_bitmapInfo;
+    std::optional<WebCore::ShareableHDRImageGainMap> m_sharedHDRGainMap;
 #endif
 }
 

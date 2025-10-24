@@ -73,3 +73,13 @@ cleanup = "rdar://161241477"
 symbols = [
     "CTFontDescriptorCreateMatchingFontDescriptorsWithOptions",
 ]
+
+[[temporary-usage]]
+request = "https://webkit.org/b/OOPS!"
+cleanup = "https://webkit.org/b/OOPS!"
+symbols = [
+    "CGImageMetadataCreateFromData",
+    "CGImageMetadataCreateFromMetadataProperties",
+    "CGImageMetadataCreateMetadataProperties",
+    "CGImageMetadataSerialize",
+]
