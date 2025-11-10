@@ -142,8 +142,6 @@ inline bool isPointerTypeAlignmentOkay(Type*)
 
 namespace WTF {
 
-enum CheckMoveParameterTag { CheckMoveParameter };
-
 static constexpr size_t KB = 1024;
 static constexpr size_t MB = 1024 * 1024;
 static constexpr size_t GB = 1024 * 1024 * 1024;
@@ -846,22 +844,18 @@ inline void* operator new(size_t, NotNullTag, void* location)
     return location;
 }
 
-namespace std {
-
-template<WTF::CheckMoveParameterTag, typename T>
-ALWAYS_INLINE constexpr typename remove_reference<T>::type&& move(T&& value)
-{
-    static_assert(is_lvalue_reference<T>::value, "T is not an lvalue reference; move() is unnecessary.");
-
-    using NonRefQualifiedType = typename remove_reference<T>::type;
-    static_assert(!is_const<NonRefQualifiedType>::value, "T is const qualified.");
-
-    return move(forward<T>(value));
-}
-
-} // namespace std
-
 namespace WTF {
+
+template<typename T>
+[[nodiscard]] ALWAYS_INLINE constexpr std::remove_reference_t<T>&& move(T&& value)
+{
+    static_assert(std::is_lvalue_reference_v<T>, "T is not an lvalue reference; move() is unnecessary.");
+
+    using NonRefQualifiedType = std::remove_reference_t<T>;
+    static_assert(!std::is_const_v<NonRefQualifiedType>, "T is const qualified.");
+
+    return std::move(std::forward<T>(value));
+}
 
 template<class T, class... Args>
 ALWAYS_INLINE decltype(auto) makeUnique(Args&&... args)
@@ -1565,7 +1559,13 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 
 } // namespace WTF
 
-#define WTFMove(value) std::move<WTF::CheckMoveParameter>(value)
+// FIXME: Recognize WTF::move() as trivial in the safer cpp static analysis
+// so we can use WTF::move() consistently.
+#ifdef __clang_analyzer__
+#define WTFMove(value) std::move(value)
+#else
+#define WTFMove(value) WTF::move(value)
+#endif
 
 namespace WTF {
 namespace detail {
