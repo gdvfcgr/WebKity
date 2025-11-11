@@ -52,6 +52,7 @@ class InspectorFrontendClient;
 class InspectorInstrumentation;
 class InstrumentingAgents;
 class LocalFrame;
+class PageInspectorController;
 class WebInjectedScriptManager;
 struct FrameAgentContext;
 
@@ -59,7 +60,7 @@ class FrameInspectorController final : public Inspector::InspectorEnvironment, p
     WTF_MAKE_NONCOPYABLE(FrameInspectorController);
     WTF_MAKE_TZONE_ALLOCATED(FrameInspectorController);
 public:
-    FrameInspectorController(LocalFrame&);
+    FrameInspectorController(LocalFrame&, PageInspectorController&);
     ~FrameInspectorController() override;
 
     WEBCORE_EXPORT void ref() const;

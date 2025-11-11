@@ -32,6 +32,7 @@
 
 #include "CommonVM.h"
 #include "DocumentPage.h"
+#include "FrameConsoleAgent.h"
 #include "FrameInlines.h"
 #include "InspectorInstrumentation.h"
 #include "InspectorWebAgentBase.h"
@@ -58,7 +59,7 @@ using namespace Inspector;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(FrameInspectorController);
 
-FrameInspectorController::FrameInspectorController(LocalFrame& frame)
+FrameInspectorController::FrameInspectorController(LocalFrame& frame, PageInspectorController& parentPageController)
     : m_frame(frame)
     , m_instrumentingAgents(InstrumentingAgents::create(*this, frame.protectedPage()->protectedInspectorController()->instrumentingAgents()))
     , m_injectedScriptManager(frame.protectedPage()->protectedInspectorController()->injectedScriptManager())
@@ -66,6 +67,10 @@ FrameInspectorController::FrameInspectorController(LocalFrame& frame)
     , m_backendDispatcher(BackendDispatcher::create(m_frontendRouter.copyRef(), &frame.protectedPage()->protectedInspectorController()->backendDispatcher()))
     , m_executionStopwatch(Stopwatch::create())
 {
+    auto agentContext = frameAgentContext();
+    UniqueRef consoleAgent = makeUniqueRef<FrameConsoleAgent>(agentContext);
+    m_instrumentingAgents->setWebConsoleAgent(consoleAgent.ptr());
+    m_agents.append(WTFMove(consoleAgent));
 }
 
 FrameInspectorController::~FrameInspectorController()
