@@ -129,6 +129,10 @@ void WebDragClient::willPerformDragDestinationAction(WebCore::DragDestinationAct
     [[m_webView _UIDelegateForwarder] webView:m_webView willPerformDragDestinationAction:kit(action) forDraggingInfo:dragData.platformData()];
 }
 
+void WebDragClient::willPerformDragDestinationAction(DragDestinationAction, const DragData&, std::optional<FrameIdentifier>, CompletionHandler<void()>&& completionHandler)
+{
+    completionHandler();
+}
 
 OptionSet<WebCore::DragSourceAction> WebDragClient::dragSourceActionMaskForPoint(const IntPoint& rootViewPoint)
 {

@@ -3825,6 +3825,22 @@ void WebPageProxy::dragExited(DragData& dragData)
     performDragControllerAction(DragControllerAction::Exited, dragData);
 }
 
+void WebPageProxy::propagateDragAndDrop(FrameIdentifier frameID, DragData& dragData, RemoteUserInputEventData remoteUserInputEventData)
+{
+    sendWithAsyncReplyToProcessContainingFrame(frameID, Messages::WebPage::PerformDragOperation(remoteUserInputEventData.targetFrameID, dragData), [weakThis = WeakPtr { *this }, remoteUserInputEventData] (auto&& result) mutable {
+        WTF::switchOn(WTFMove(result.variant), [&] (FrameIdentifier targetFrameID) {
+            RefPtr protectedThis = weakThis.get();
+            if (!protectedThis)
+                return;
+            ALWAYS_LOG_WITH_STREAM(stream << "JJ2 WebPageProxy::propagateDragAndDrop new targetFrameID: " << targetFrameID);
+            protectedThis->propagateDragAndDrop(targetFrameID, remoteUserInputEventData);
+        }, [&] (bool returnValue) {
+            ALWAYS_LOG_WITH_STREAM(stream << "JJ2 WebPageProxy::propagateDragAndDrop return");
+            return;
+        });
+    });
+}
+
 void WebPageProxy::performDragOperation(DragData& dragData, const String& dragStorageName, SandboxExtension::Handle&& sandboxExtensionHandle, Vector<SandboxExtension::Handle>&& sandboxExtensionsForUpload)
 {
     if (!hasRunningProcess())
