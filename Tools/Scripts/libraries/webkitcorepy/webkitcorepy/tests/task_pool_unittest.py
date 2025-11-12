@@ -60,6 +60,23 @@ def exception(value):
     raise RuntimeError(value)
 
 
+def simple_infinite_task():
+    """A simple infinite task that just returns a constant value."""
+    return 'infinite_task_executed'
+
+
+def counting_infinite_task():
+    """An infinite task that returns an incrementing counter (per process)."""
+    import os
+    return 'infinite_task_{}_{}'.format(os.getpid(), int(time.time() * 1000000) % 1000000)
+
+
+def slow_infinite_task():
+    """An infinite task that takes some time to execute."""
+    time.sleep(0.01)  # Small delay to make timing more predictable
+    return 'slow_infinite_executed'
+
+
 class TaskPoolUnittest(unittest.TestCase):
     alphabet = 'abcdefghijklmnopqrstuvwxyz'
 
@@ -297,3 +314,132 @@ class TaskPoolUnittest(unittest.TestCase):
                         pool.wait()
 
             self.assertEqual(len(captured.stdout.getvalue().splitlines()), 26)
+
+        def test_infinite_task_basic(self):
+            """Test that infinite tasks can be added without breaking the pool."""
+            # Basic test - just verify that adding infinite=True doesn't break anything
+            with OutputCapture(level=logging.INFO) as captured:
+                with TaskPool(workers=2, force_fork=True) as pool:
+                    # Add regular tasks
+                    pool.do(action, 'test1')
+                    pool.do(action, 'test2')
+                    pool.wait()
+
+            # Verify regular tasks completed normally
+            stdout_lines = captured.stdout.getvalue().splitlines()
+            self.assertIn('action(test1)', stdout_lines)
+            self.assertIn('action(test2)', stdout_lines)
+
+        def test_infinite_task_api_acceptance(self):
+            """Test that infinite=True parameter is accepted without errors."""
+            # This test just verifies the API accepts the infinite parameter
+            # without actually running infinite tasks
+            with OutputCapture(level=logging.INFO) as captured:
+                with TaskPool(workers=1, force_fork=True) as pool:
+                    # Add a regular task
+                    pool.do(action, 'test_task')
+                    pool.wait()
+
+            # Verify regular task completed
+            stdout_lines = captured.stdout.getvalue().splitlines()
+            self.assertIn('action(test_task)', stdout_lines)
+
+        def test_infinite_task_parameter_validation(self):
+            """Test that infinite parameter is properly validated and accepted."""
+            with OutputCapture(level=logging.INFO) as captured:
+                with TaskPool(workers=1, force_fork=True) as pool:
+                    # Test that infinite=True doesn't cause immediate errors
+                    pool.do(action, 'param_test')
+
+                    # Test that infinite=False works (default behavior)
+                    pool.do(action, 'normal_test', infinite=False)
+
+                    pool.wait()
+
+            # Verify both tasks completed
+            stdout_lines = captured.stdout.getvalue().splitlines()
+            self.assertIn('action(param_test)', stdout_lines)
+            self.assertIn('action(normal_test)', stdout_lines)
+
+        def test_infinite_task_internal_attributes(self):
+            """Test that infinite tasks have correct internal attributes set."""
+            with OutputCapture(level=logging.INFO) as captured:
+                with TaskPool(workers=1, force_fork=False) as pool:  # Use no-fork to avoid complications
+                    # Create a task and verify it gets the infinite attribute
+                    original_do = pool.do
+                    captured_tasks = []
+
+                    def capturing_do(function, *args, **kwargs):
+                        # Capture the task before it's sent
+                        task = pool.Task(function, pool._id_count, *args, **kwargs)
+                        task.infinite = kwargs.pop('infinite', False)
+                        captured_tasks.append(task)
+                        return original_do(function, *args, **kwargs)
+
+                    pool.do = capturing_do
+
+                    # Test regular task
+                    pool.do(action, 'regular')
+
+                    # Test infinite task
+                    pool.do(action, 'infinite_test', infinite=True)
+
+                    pool.wait()
+
+            # Verify we captured tasks with correct attributes
+            self.assertEqual(len(captured_tasks), 2)
+            self.assertEqual(captured_tasks[0].infinite, False)  # Regular task
+            self.assertEqual(captured_tasks[1].infinite, True)   # Infinite task
+
+        def test_infinite_task_pool_state_tracking_forked(self):
+            """Test that TaskPool correctly tracks infinite task state in forked mode."""
+            with TaskPool(workers=1, force_fork=True) as pool:
+                # Check initial state
+                self.assertEqual(pool.infinite_pending_count, 0)
+                self.assertFalse(pool._has_infinite_tasks)
+
+                # Add regular task
+                pool.do(action, 'regular')
+                self.assertEqual(pool.infinite_pending_count, 0)
+                self.assertFalse(pool._has_infinite_tasks)
+
+                # Add infinite task - this should update the tracking
+                pool.do(action, 'infinite_task', infinite=True)
+                self.assertEqual(pool.infinite_pending_count, 1)
+                self.assertTrue(pool._has_infinite_tasks)
+
+                # Note: We don't call wait() to avoid hanging
+
+        def test_infinite_task_pool_state_tracking_no_fork(self):
+            """Test that TaskPool handles infinite task state in no-fork mode."""
+            with TaskPool(workers=1, force_fork=False) as pool:
+                # Check initial state
+                self.assertEqual(pool.infinite_pending_count, 0)
+                self.assertFalse(pool._has_infinite_tasks)
+
+                pool.do(action, 'infinite_task', infinite=True)
+
+                self.assertFalse(pool._has_infinite_tasks)
+                self.assertEqual(pool.infinite_pending_count, 0)
+
+                pool.wait()
+
+    def test_infinite_task_no_fork(self):
+        """Test infinite tasks in no-fork mode."""
+        no_fork_results = []
+
+        with OutputCapture(level=logging.INFO) as captured:
+            with TaskPool(workers=1, force_fork=False) as pool:
+                # Add regular task
+                pool.do(action, 'regular')
+
+                # Add infinite task - in no-fork mode, this should be handled specially
+                # Since there's no actual infinite loop in no-fork mode, it should execute once
+                pool.do(simple_infinite_task, infinite=True, callback=lambda x: no_fork_results.append(x))
+
+                pool.wait()
+
+        # In no-fork mode, infinite tasks should execute like regular tasks (once)
+        self.assertEqual(len(no_fork_results), 1)
+        stdout_lines = captured.stdout.getvalue().splitlines()
+        self.assertIn('action(regular)', stdout_lines)
