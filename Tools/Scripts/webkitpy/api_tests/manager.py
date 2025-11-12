@@ -256,7 +256,13 @@ class Manager(object):
 
         successful = runner.result_map_by_status(runner.STATUS_PASSED)
         disabled = len(runner.result_map_by_status(runner.STATUS_DISABLED))
-        _log.info('Ran {} tests of {} with {} successful'.format(len(runner.results) - disabled, len(set(test_names)), len(successful)))
+
+        # Account for cross-test tasks in expected test count
+        cross_test_tasks = self._port.get_option('cross_test_with') or []
+        cross_test_count = len([test for arg in cross_test_tasks for test in arg.split()])
+        expected_test_count = len(set(test_names)) + cross_test_count
+
+        _log.info('Ran {} tests of {} with {} successful'.format(len(runner.results) - disabled, expected_test_count, len(successful)))
 
         result_dictionary = {
             'Skipped': [],
@@ -267,7 +273,7 @@ class Manager(object):
 
         self._stream.writeln('-' * 30)
         result = Manager.SUCCESS
-        if len(successful) + disabled == len(set(test_names)):
+        if len(successful) + disabled == expected_test_count:
             self._stream.writeln('All tests successfully passed!')
             if json_output:
                 self.host.filesystem.write_text_file(json_output, json.dumps(result_dictionary, indent=4))

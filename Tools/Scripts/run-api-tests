@@ -145,6 +145,8 @@ def parse_args(args):
                              help='Force all tests to run in parallel (without grouping shards)'),
         optparse.make_option('--additional-env-var', type='string', action='append', default=[],
                              help='Passes that environment variable to the tests (--additional-env-var=NAME=VALUE)'),
+        optparse.make_option('--cross-test-with', type='string', action='append', default=[],
+                             help='Run specified test(s) constantly in parallel against all allowlist tests'),
 
         optparse.make_option('--site-isolation', action='store_true', default=False,
                              help='Enable Site Isolation'),
