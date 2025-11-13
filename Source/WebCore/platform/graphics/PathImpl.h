@@ -28,6 +28,7 @@
 #include <WebCore/FloatRoundedRect.h>
 #include <WebCore/PathElement.h>
 #include <WebCore/PathSegment.h>
+#include <WebCore/RenderingResource.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/ThreadSafeRefCounted.h>
 #include <wtf/UniqueRef.h>
@@ -37,7 +38,7 @@ namespace WebCore {
 class PathImpl : public ThreadSafeRefCounted<PathImpl> {
     WTF_MAKE_TZONE_ALLOCATED(PathImpl);
 public:
-    virtual ~PathImpl() = default;
+    virtual ~PathImpl();
 
     static constexpr float circleControlPoint()
     {
@@ -51,6 +52,9 @@ public:
     virtual bool definitelyEqual(const PathImpl&) const = 0;
 
     virtual Ref<PathImpl> copy() const = 0;
+
+    virtual const Vector<PathSegment>* segmentsIfExists() const { return nullptr; }
+    virtual Vector<PathSegment> segments() const;
 
     void addSegment(PathSegment);
     virtual void add(PathMoveTo) = 0;
@@ -85,6 +89,11 @@ public:
 
     virtual FloatRect fastBoundingRect() const = 0;
     virtual FloatRect boundingRect() const = 0;
+
+    WEBCORE_EXPORT void addObserver(WeakRef<RenderingResourceObserver>&&) const;
+
+    virtual bool isTransient() const { return true; }
+    virtual void setNotTransient() const { }
 
 protected:
     PathImpl() = default;

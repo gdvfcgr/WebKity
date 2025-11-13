@@ -59,7 +59,8 @@ public:
     void add(PathContinuousRoundedRect) final;
     void add(PathCloseSubpath) final;
 
-    const Vector<PathSegment>& segments() const { return m_segments; }
+    const Vector<PathSegment>* segmentsIfExists() const final { return &m_segments; }
+    Vector<PathSegment> segments() const final { return m_segments; }
 
     void applySegments(const PathSegmentApplier&) const final;
     bool applyElements(const PathElementApplier&) const final;
@@ -74,6 +75,9 @@ public:
     static FloatRect computeFastBoundingRect(std::span<const PathSegment>);
     static FloatRect computeBoundingRect(std::span<const PathSegment>);
     static bool computeHasSubpaths(std::span<const PathSegment>);
+
+    bool isTransient() const final { return m_isTransient; }
+    void setNotTransient() const final { m_isTransient = false; }
 
 private:
     PathStream() = default;
@@ -95,6 +99,7 @@ private:
     Vector<PathSegment>& segments() { return m_segments; }
 
     Vector<PathSegment> m_segments;
+    mutable bool m_isTransient { true };
 };
 
 } // namespace WebCore

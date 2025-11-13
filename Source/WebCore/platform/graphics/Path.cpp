@@ -142,6 +142,12 @@ RefPtr<const PathImpl> Path::asImpl() const
     return nullptr;
 }
 
+void Path::setNotTransient() const
+{
+    if (auto impl = asImpl())
+        return impl->setNotTransient();
+}
+
 static FloatRoundedRect calculateEvenRoundedRect(const FloatRect& rect, const FloatSize& roundingRadii)
 {
     FloatSize radius(roundingRadii);
@@ -325,10 +331,9 @@ RetainPtr<CGPathRef> Path::protectedPlatformPath() const
 
 const Vector<PathSegment>* Path::segmentsIfExists() const
 {
-    if (auto impl = asImpl()) {
-        if (auto* stream = dynamicDowncast<PathStream>((*impl)))
-            return &stream->segments();
-    }
+    if (auto impl = asImpl())
+        return impl->segmentsIfExists();
+
 
     return nullptr;
 }
