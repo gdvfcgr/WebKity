@@ -47,7 +47,7 @@ InspectorHeapAgent::InspectorHeapAgent(AgentContext& context)
     , m_injectedScriptManager(context.injectedScriptManager)
     , m_frontendDispatcher(makeUniqueRef<HeapFrontendDispatcher>(context.frontendRouter))
     , m_backendDispatcher(HeapBackendDispatcher::create(context.backendDispatcher, this))
-    , m_environment(context.environment)
+    , m_environment(context.environment.ptr())
 {
 }
 
@@ -64,25 +64,33 @@ void InspectorHeapAgent::willDestroyFrontendAndBackend(DisconnectReason)
 
 Protocol::ErrorStringOr<void> InspectorHeapAgent::enable()
 {
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return makeUnexpected("No environment"_s);
+
     if (m_enabled)
         return makeUnexpected("Heap domain already enabled"_s);
 
     m_enabled = true;
 
-    m_environment.vm().heap.addObserver(this);
+    environment->vm().heap.addObserver(this);
 
     return { };
 }
 
 Protocol::ErrorStringOr<void> InspectorHeapAgent::disable()
 {
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return makeUnexpected("No environment"_s);
+
     if (!m_enabled)
         return makeUnexpected("Heap domain already disabled"_s);
 
     m_enabled = false;
     m_tracking = false;
 
-    m_environment.vm().heap.removeObserver(this);
+    environment->vm().heap.removeObserver(this);
 
     clearHeapSnapshots();
 
@@ -91,7 +99,11 @@ Protocol::ErrorStringOr<void> InspectorHeapAgent::disable()
 
 Protocol::ErrorStringOr<void> InspectorHeapAgent::gc()
 {
-    VM& vm = m_environment.vm();
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return makeUnexpected("No environment"_s);
+
+    VM& vm = environment->vm();
     JSLockHolder lock(vm);
     sanitizeStackForVM(vm);
     vm.heap.collectNow(Sync, CollectionScope::Full);
@@ -101,7 +113,11 @@ Protocol::ErrorStringOr<void> InspectorHeapAgent::gc()
 
 Protocol::ErrorStringOr<std::tuple<double, Protocol::Heap::HeapSnapshotData>> InspectorHeapAgent::snapshot()
 {
-    VM& vm = m_environment.vm();
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return makeUnexpected("No environment"_s);
+
+    VM& vm = environment->vm();
     JSLockHolder lock(vm);
 
     HeapSnapshotBuilder snapshotBuilder(vm.ensureHeapProfiler());
@@ -109,7 +125,7 @@ Protocol::ErrorStringOr<std::tuple<double, Protocol::Heap::HeapSnapshotData>> In
 
     snapshotBuilder.buildSnapshot();
 
-    auto timestamp = m_environment.executionStopwatch().elapsedTime().seconds();
+    auto timestamp = environment->executionStopwatch().elapsedTime().seconds();
     auto snapshotData = snapshotBuilder.json();
     return { { timestamp, snapshotData } };
 }
@@ -150,7 +166,13 @@ Protocol::ErrorStringOr<void> InspectorHeapAgent::stopTracking()
 
 std::optional<HeapSnapshotNode> InspectorHeapAgent::nodeForHeapObjectIdentifier(Protocol::ErrorString& errorString, unsigned heapObjectIdentifier)
 {
-    HeapProfiler* heapProfiler = m_environment.vm().heapProfiler();
+    CheckedPtr environment = m_environment.get();
+    if (!environment) {
+        errorString = "No environment"_s;
+        return std::nullopt;
+    }
+
+    HeapProfiler* heapProfiler = environment->vm().heapProfiler();
     if (!heapProfiler) {
         errorString = "No heap snapshot"_s;
         return std::nullopt;
@@ -173,10 +195,14 @@ std::optional<HeapSnapshotNode> InspectorHeapAgent::nodeForHeapObjectIdentifier(
 
 Protocol::ErrorStringOr<std::tuple<String, RefPtr<Protocol::Debugger::FunctionDetails>, RefPtr<Protocol::Runtime::ObjectPreview>>> InspectorHeapAgent::getPreview(int heapObjectId)
 {
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return makeUnexpected("No environment"_s);
+
     Protocol::ErrorString errorString;
 
     // Prevent the cell from getting collected as we look it up.
-    VM& vm = m_environment.vm();
+    VM& vm = environment->vm();
     JSLockHolder lock(vm);
     DeferGC deferGC(vm);
 
@@ -223,10 +249,14 @@ Protocol::ErrorStringOr<std::tuple<String, RefPtr<Protocol::Debugger::FunctionDe
 
 Protocol::ErrorStringOr<Ref<Protocol::Runtime::RemoteObject>> InspectorHeapAgent::getRemoteObject(int heapObjectId, const String& objectGroup)
 {
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return makeUnexpected("No environment"_s);
+
     Protocol::ErrorString errorString;
 
     // Prevent the cell from getting collected as we look it up.
-    VM& vm = m_environment.vm();
+    VM& vm = environment->vm();
     JSLockHolder lock(vm);
     DeferGC deferGC(vm);
 
@@ -269,14 +299,22 @@ static Protocol::Heap::GarbageCollection::Type protocolTypeForHeapOperation(Coll
 
 void InspectorHeapAgent::willGarbageCollect()
 {
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return;
+
     if (!m_enabled)
         return;
 
-    m_gcStartTime = m_environment.executionStopwatch().elapsedTime();
+    m_gcStartTime = environment->executionStopwatch().elapsedTime();
 }
 
 void InspectorHeapAgent::didGarbageCollect(CollectionScope scope)
 {
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return;
+
     if (!m_enabled) {
         m_gcStartTime = Seconds::nan();
         return;
@@ -289,7 +327,7 @@ void InspectorHeapAgent::didGarbageCollect(CollectionScope scope)
 
     // FIXME: Include number of bytes freed by collection.
 
-    Seconds endTime = m_environment.executionStopwatch().elapsedTime();
+    Seconds endTime = environment->executionStopwatch().elapsedTime();
     dispatchGarbageCollectedEvent(protocolTypeForHeapOperation(scope), m_gcStartTime, endTime);
 
     m_gcStartTime = Seconds::nan();
@@ -299,7 +337,7 @@ bool InspectorHeapAgent::heapSnapshotBuilderIgnoreNode(const HeapSnapshotBuilder
 {
     if (const Structure* structure = cell->structure()) {
         if (JSGlobalObject* globalObject = structure->globalObject()) {
-            if (!m_environment.canAccessInspectedScriptState(globalObject))
+            if (CheckedPtr environment = m_environment.get(); !environment || !environment->canAccessInspectedScriptState(globalObject))
                 return true;
         }
     }
@@ -308,7 +346,11 @@ bool InspectorHeapAgent::heapSnapshotBuilderIgnoreNode(const HeapSnapshotBuilder
 
 void InspectorHeapAgent::clearHeapSnapshots()
 {
-    VM& vm = m_environment.vm();
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return;
+
+    VM& vm = environment->vm();
     JSLockHolder lock(vm);
 
     if (HeapProfiler* heapProfiler = vm.heapProfiler()) {

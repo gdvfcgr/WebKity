@@ -171,6 +171,10 @@ void InspectorTimelineAgent::internalStart(std::optional<int>&& maxCallStackDept
 {
     ASSERT(!tracking());
 
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return;
+
     if (maxCallStackDepth && *maxCallStackDepth > 0)
         m_maxCallStackDepth = *maxCallStackDepth;
     else
@@ -178,16 +182,20 @@ void InspectorTimelineAgent::internalStart(std::optional<int>&& maxCallStackDept
 
     Ref { m_instrumentingAgents.get() }->setTrackingTimelineAgent(this);
 
-    m_environment.debugger()->addObserver(*this);
+    environment->debugger()->addObserver(*this);
 
     m_frontendDispatcher->recordingStarted(timestamp());
 }
 
 void InspectorTimelineAgent::internalStop()
 {
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return;
+
     Ref { m_instrumentingAgents.get() }->setTrackingTimelineAgent(nullptr);
 
-    m_environment.debugger()->removeObserver(*this, true);
+    environment->debugger()->removeObserver(*this, true);
 
     // Complete all pending records to prevent discarding events that are currently in progress.
     while (!m_recordStack.isEmpty())
@@ -205,15 +213,16 @@ void InspectorTimelineAgent::autoCaptureStarted() const
 
 double InspectorTimelineAgent::timestamp()
 {
-    return m_environment.executionStopwatch().elapsedTime().seconds();
+    if (CheckedPtr environment = m_environment.get())
+        return environment->executionStopwatch().elapsedTime().seconds();
+    return 0;
 }
 
 std::optional<double> InspectorTimelineAgent::timestampFromMonotonicTime(MonotonicTime time)
 {
-    auto stopwatchTime = m_environment.executionStopwatch().fromMonotonicTime(time);
-    if (!stopwatchTime)
-        return std::nullopt;
-    return stopwatchTime->seconds();
+    if (CheckedPtr environment = m_environment.get())
+        return environment->executionStopwatch().fromMonotonicTime(time)->seconds();
+    return std::nullopt;
 }
 
 void InspectorTimelineAgent::startFromConsole(const String& title)
