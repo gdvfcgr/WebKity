@@ -28,6 +28,7 @@
 
 #if PLATFORM(IOS_FAMILY)
 
+#import "AdditionalButtonMasksIOS.h"
 #import "UIKitSPI.h"
 #import <WebCore/KeyEventCodesIOS.h>
 #import <WebCore/PlatformEventFactoryIOS.h>
@@ -77,9 +78,11 @@ UIEventButtonMask WebIOSEventFactory::toUIEventButtonMask(WebKit::WebMouseEventB
     case WebKit::WebMouseEventButton::Right:
         return UIEventButtonMaskSecondary;
     case WebKit::WebMouseEventButton::Middle:
-        // iOS does not currently support any mouse buttons other than Primary and Secondary.
-        ASSERT_NOT_REACHED();
-        return UIEventButtonMaskPrimary;
+        return WebKit::UIEventButtonMaskTertiary;
+    case WebKit::WebMouseEventButton::Back:
+        return WebKit::UIEventButtonMaskQuaternary;
+    case WebKit::WebMouseEventButton::Forward:
+        return WebKit::UIEventButtonMaskQuinary;
     }
 }
 
