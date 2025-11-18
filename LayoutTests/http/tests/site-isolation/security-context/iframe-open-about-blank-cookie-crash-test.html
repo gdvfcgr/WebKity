@@ -1,0 +1,36 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<head>
+<title>about:blank cookie access should not crash with site isolation</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+async_test(function(t) {
+    // This test replicates the crash scenario from http/tests/security/iframe-open-about-blank.html
+    // A cross-origin iframe opens about:blank and accesses document.cookie
+    // Without the cookieURL inheritance fix, this causes a NetworkProcess assertion failure
+    //
+    // The crash manifests as:
+    // ASSERTION FAILED: result || terminateOrDisallow == AllowCookieAccess::Disallow
+    // NetworkProcess.cpp(493)
+
+    var crossOriginFrame = document.createElement('iframe');
+    crossOriginFrame.src = 'http://127.0.0.1:8000/site-isolation/security-context/resources/iframe-open-about-blank-cookie-crash-test-frame.html';
+
+    window.addEventListener('message', t.step_func(function(e) {
+        if (e.data.type === 'cookie-crash-test-result') {
+            // If we get here without crashing, the test passes
+            assert_true(e.data.noCrash, 'Should not crash when accessing cookies in about:blank');
+            assert_true(e.data.cookieAccessAttempted, 'Should have attempted cookie access');
+            t.done();
+        }
+    }));
+
+    document.body.appendChild(crossOriginFrame);
+}, 'about:blank cookie access should not crash with site isolation');
+</script>
+</body>
+</html>

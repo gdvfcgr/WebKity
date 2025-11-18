@@ -54,6 +54,10 @@ class WindowProxy;
 
 enum class AdjustViewSize : bool;
 
+class ContentSecurityPolicyResponseHeaders;
+
+struct CrossOriginEmbedderPolicy;
+struct CrossOriginOpenerPolicy;
 struct OwnerPermissionsPolicyData;
 
 enum class AdvancedPrivacyProtections : uint16_t;
@@ -153,6 +157,11 @@ public:
     Ref<FrameTreeSyncData> protectedFrameTreeSyncData() const { return m_frameTreeSyncData.get(); }
     WEBCORE_EXPORT virtual RefPtr<SecurityOrigin> frameDocumentSecurityOrigin() const = 0;
     WEBCORE_EXPORT virtual String frameURLProtocol() const = 0;
+    WEBCORE_EXPORT virtual URL cookieURLForInheritance() const = 0;
+    WEBCORE_EXPORT virtual CrossOriginEmbedderPolicy frameDocumentCOEP() const = 0;
+    WEBCORE_EXPORT virtual CrossOriginOpenerPolicy frameDocumentCOOP() const = 0;
+    WEBCORE_EXPORT virtual bool frameDocumentIsSameOriginAsTopDocument() const = 0;
+    WEBCORE_EXPORT virtual ContentSecurityPolicyResponseHeaders frameDocumentCSPHeaders() const = 0;
 
     WEBCORE_EXPORT virtual void setPrinting(bool printing, FloatSize pageSize, FloatSize originalPageSize, float maximumShrinkRatio, AdjustViewSize, NotifyUIProcess = NotifyUIProcess::Yes);
     WEBCORE_EXPORT bool isPrinting() const;

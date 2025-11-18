@@ -1,0 +1,3 @@
+
+PASS about:blank window.open() inherits SecurityOrigin from cross-origin opener with site isolation
+

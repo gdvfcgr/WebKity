@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Cross-origin iframe that opens about:blank window</title>
+</head>
+<body>
+<script>
+// This iframe is loaded from http://127.0.0.1:8000
+// The top-level page is at http://localhost:8000 (different origin)
+// This iframe calls window.open('about:blank')
+// The about:blank window should inherit this iframe's origin (http://127.0.0.1:8000)
+// NOT the top-level page's origin (http://localhost:8000)
+
+var aboutBlankWindow = window.open('about:blank');
+var iframeOrigin = window.origin;
+
+setTimeout(function() {
+    var aboutBlankOrigin;
+    var success = false;
+
+    try {
+        // Try to access the about:blank window's origin
+        aboutBlankOrigin = aboutBlankWindow.origin;
+        success = (aboutBlankOrigin === iframeOrigin);
+    } catch (e) {
+        // If we get a security error, the origin wasn't inherited correctly
+        aboutBlankOrigin = 'SecurityError: ' + e.message;
+        success = false;
+    }
+
+    // Close the about:blank window before sending results
+    if (aboutBlankWindow && !aboutBlankWindow.closed) {
+        aboutBlankWindow.close();
+    }
+
+    // Send results to the top-level page (on localhost:8000)
+    window.top.postMessage({
+        type: 'iframe-window-open-origin-test-result',
+        success: success,
+        iframeOrigin: iframeOrigin,
+        aboutBlankOrigin: aboutBlankOrigin
+    }, '*');
+}, 100);
+</script>
+</body>
+</html>

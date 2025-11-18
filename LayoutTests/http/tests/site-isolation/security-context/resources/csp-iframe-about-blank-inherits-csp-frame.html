@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Security-Policy" content="img-src 'none'">
+<title>Cross-origin frame with CSP that creates about:blank child</title>
+</head>
+<body>
+<script>
+// This frame is loaded from http://127.0.0.1:8000 with CSP: img-src 'none'
+// It creates an about:blank child iframe
+// The about:blank child should inherit the CSP
+// We test this by trying to load an image in the about:blank child
+// If CSP is inherited, the image load will fail (onerror), otherwise it will succeed (onload)
+
+// Wait a bit to ensure CSP from meta tag is fully processed
+setTimeout(function() {
+    var aboutBlankFrame = document.createElement('iframe');
+    aboutBlankFrame.src = 'about:blank';
+
+    aboutBlankFrame.onload = function() {
+        var childDoc = aboutBlankFrame.contentDocument;
+
+        // Try to load an image in the about:blank child
+        // If CSP is inherited, this should trigger onerror (blocked by CSP)
+        // If CSP is NOT inherited, this should trigger onload (allowed)
+        var img = childDoc.createElement('img');
+
+        img.onerror = function() {
+            // Image was blocked - CSP was inherited correctly!
+            window.top.postMessage({
+                type: 'csp-inheritance-test-result',
+                cspViolationDetected: true,
+                violationDocumentURI: 'about:blank'
+            }, '*');
+        };
+
+        img.onload = function() {
+            // Image loaded - CSP was NOT inherited!
+            window.top.postMessage({
+                type: 'csp-inheritance-test-result',
+                cspViolationDetected: false,
+                violationDocumentURI: 'Image loaded - CSP not inherited'
+            }, '*');
+        };
+
+        img.src = 'http://127.0.0.1:8000/security/resources/abe.png';
+        childDoc.body.appendChild(img);
+    };
+
+    document.body.appendChild(aboutBlankFrame);
+}, 100);
+</script>
+</body>
+</html>

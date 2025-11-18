@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Cross-origin frame that opens about:blank and accesses cookies</title>
+</head>
+<body>
+<script>
+// This replicates the exact pattern from http/tests/security/resources/open-about-blank.html
+// that causes the NetworkProcess assertion failure
+
+// Set a cookie in this frame
+document.cookie = 'testcookie=crash_test';
+
+// Open about:blank window
+let w = window.open('about:blank');
+
+var cookieAccessAttempted = false;
+var noCrash = false;
+
+try {
+    // This is the line that triggers the crash on the old build:
+    // Accessing document.cookie on about:blank with invalid cookieURL
+    // causes NetworkProcess assertion failure
+    var cookieValue = w.document.cookie;
+
+    cookieAccessAttempted = true;
+    noCrash = true; // If we reach here, no crash occurred
+
+    // Close the about:blank window
+    w.close();
+} catch (e) {
+    cookieAccessAttempted = true;
+    noCrash = true; // Exception is better than crash
+    if (w && !w.closed) {
+        w.close();
+    }
+}
+
+// Report results
+window.top.postMessage({
+    type: 'cookie-crash-test-result',
+    cookieAccessAttempted: cookieAccessAttempted,
+    noCrash: noCrash
+}, '*');
+</script>
+</body>
+</html>

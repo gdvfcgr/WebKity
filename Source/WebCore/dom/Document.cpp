@@ -8369,18 +8369,33 @@ void Document::initSecurityContext()
         return;
     }
 
-    // In the common case, create the security context from the currently
-    // loading URL with a fresh content security policy.
-    setCookieURL(m_url);
+    // Common setup (security origin, sandbox flags, CSP, quirks, etc.) for all documents.
+    initSecurityContextFromURL();
 
+    // Inheritance for special URLs (about:blank, about:srcdoc) that inherit from their creator.
+    if (SecurityPolicy::shouldInheritSecurityOriginFromOwner(m_url))
+        inheritSecurityContextFromOwner();
+}
+
+void Document::initSecurityContextFromURL()
+{
+    // For normal documents (NOT about:blank/srcdoc), set cookieURL to the document's URL.
+    // Setting it to m_url (e.g., "about:blank") would be invalid and cause assertions.
+    if (!SecurityPolicy::shouldInheritSecurityOriginFromOwner(m_url))
+        setCookieURL(m_url);
+
+    // Apply sandbox flags from <iframe sandbox="..."> attribute
     // Flags from CSP will be added when the response is received, but should not be carried over to the frame's next document.
     enforceSandboxFlags(m_frame->sandboxFlagsFromSandboxAttributeNotCSP());
 
     setReferrerPolicy(m_frame->effectiveReferrerPolicy());
 
+    // Apply special sandboxing for Content-Disposition: attachment responses
     if (shouldEnforceContentDispositionAttachmentSandbox())
         applyContentDispositionAttachmentSandbox();
 
+    // Create the document's SecurityOrigin and ContentSecurityPolicy
+    // Use opaque origin if sandboxed or if response is opaque (CORS)
     RefPtr documentLoader = m_frame->loader().documentLoader();
     bool isSecurityOriginUnique = isSandboxed(SandboxFlag::Origin);
     if (!isSecurityOriginUnique)
@@ -8389,21 +8404,25 @@ void Document::initSecurityContext()
     setSecurityOriginPolicy(SecurityOriginPolicy::create(isSecurityOriginUnique ? SecurityOrigin::createOpaque() : SecurityOrigin::create(m_url)));
     setContentSecurityPolicy(makeUnique<ContentSecurityPolicy>(URL { m_url }, *this));
 
+    // Apply any CSP override provided by the embedder (e.g., WKWebView API)
     String overrideContentSecurityPolicy = m_frame->loader().client().overrideContentSecurityPolicy();
     if (!overrideContentSecurityPolicy.isNull())
         checkedContentSecurityPolicy()->didReceiveHeader(overrideContentSecurityPolicy, ContentSecurityPolicyHeaderType::Enforce, ContentSecurityPolicy::PolicyFrom::API, referrer(), documentLoader ? documentLoader->response().httpStatusCode() : 0);
 
 #if USE(QUICK_LOOK)
+    // QuickLook documents need special sandboxing on Apple platforms
     if (shouldEnforceQuickLookSandbox())
         applyQuickLookSandbox();
 #endif
 
+    // HTTP/0.9 is a legacy protocol that we sandbox for security
     if (shouldEnforceHTTP09Sandbox()) {
         auto message = makeString("Sandboxing '"_s, m_url.url().stringCenterEllipsizedToLength(), "' because it is using HTTP/0.9."_s);
         addConsoleMessage(MessageSource::Security, MessageLevel::Error, message);
         enforceSandboxFlags({ SandboxFlag::Scripts, SandboxFlag::Plugins });
     }
 
+    // Apply security quirks and testing settings
     if (settings().needsStorageAccessFromFileURLsQuirk())
         securityOrigin().grantStorageAccessFromFileURLsQuirk();
     if (!settings().webSecurityEnabled()) {
@@ -8422,61 +8441,77 @@ void Document::initSecurityContext()
         }
     }
 
+    // about:srcdoc uses parent's base URL for resolving relative URLs
     RefPtr parentDocument = ownerElement() ? &ownerElement()->document() : nullptr;
     if (parentDocument && m_frame->loader().shouldTreatURLAsSrcdocDocument(url())) {
         m_isSrcdocDocument = true;
         setBaseURLOverride(parentDocument->baseURL());
     }
+}
 
-    if (!SecurityPolicy::shouldInheritSecurityOriginFromOwner(m_url))
-        return;
-
-    // If we do not obtain a meaningful origin from the URL, then we try to
-    // find one via the frame hierarchy.
+void Document::inheritSecurityContextFromOwner()
+{
+    // These special URLs (about:blank, about:srcdoc, data:) inherit their security context from their creator.
+    // For iframes: inherit from parent frame
+    // For new windows: inherit from opener frame
     RefPtr parentFrame = m_frame->tree().parent();
-    RefPtr openerFrame = dynamicDowncast<LocalFrame>(m_frame->opener());
+    RefPtr openerFrame = m_frame->opener();
 
-    RefPtr ownerFrame = dynamicDowncast<LocalFrame>(parentFrame.get());
-    if (!ownerFrame)
-        ownerFrame = openerFrame;
-
+    RefPtr<Frame> ownerFrame = parentFrame ? parentFrame.get() : openerFrame.get();
     if (!ownerFrame) {
         didFailToInitializeSecurityOrigin();
         return;
     }
 
+    // Inherit Content Security Policy from owner
+    // Works for both LocalFrame and RemoteFrame via virtual method
     CheckedPtr contentSecurityPolicy = this->contentSecurityPolicy();
-    contentSecurityPolicy->copyStateFrom(ownerFrame->protectedDocument()->checkedContentSecurityPolicy().get());
-    contentSecurityPolicy->updateSourceSelf(ownerFrame->document()->protectedSecurityOrigin());
+    contentSecurityPolicy->inheritHeadersFrom(ownerFrame->frameDocumentCSPHeaders());
 
-    setCrossOriginEmbedderPolicy(ownerFrame->document()->crossOriginEmbedderPolicy());
+    if (RefPtr origin = ownerFrame->frameDocumentSecurityOrigin())
+        contentSecurityPolicy->updateSourceSelf(origin.releaseNonNull());
 
-    // https://html.spec.whatwg.org/multipage/browsers.html#creating-a-new-browsing-context (Step 12)
-    // If creator is non-null and creator's origin is same origin with creator's relevant settings object's top-level origin, then set coop
-    // to creator's browsing context's top-level browsing context's active document's cross-origin opener policy.
-    if (m_frame->isMainFrame() && openerFrame && openerFrame->document() && openerFrame->document()->isSameOriginAsTopDocument())
-        setCrossOriginOpenerPolicy(openerFrame->document()->crossOriginOpenerPolicy());
-
+    // Inherit upgrade-insecure-requests directive from LocalFrame opener
     // Per <http://www.w3.org/TR/upgrade-insecure-requests/>, new browsing contexts must inherit from an
     // ongoing set of upgraded requests. When opening a new browsing context, we need to capture its
     // existing upgrade request. Nested browsing contexts are handled during DocumentWriter::begin.
-    if (RefPtr openerDocument = openerFrame ? openerFrame->document() : nullptr)
-        contentSecurityPolicy->inheritInsecureNavigationRequestsToUpgradeFromOpener(*openerDocument->checkedContentSecurityPolicy());
+    // NOTE: Only works for same-process openers - RemoteFrame opener support would require additional FrameTreeSyncData field
+    if (RefPtr<LocalFrame> localOpener = dynamicDowncast<LocalFrame>(openerFrame)) {
+        if (RefPtr openerDocument = localOpener->document())
+            contentSecurityPolicy->inheritInsecureNavigationRequestsToUpgradeFromOpener(*openerDocument->checkedContentSecurityPolicy());
+    }
 
+    // Inherit Cross-Origin-Embedder-Policy
+    // Works for both LocalFrame and RemoteFrame via virtual method
+    setCrossOriginEmbedderPolicy(ownerFrame->frameDocumentCOEP());
+
+    // Inherit Cross-Origin-Opener-Policy (only for main frames with same-origin opener)
+    // Works for both LocalFrame and RemoteFrame via virtual method
+    if (m_frame->isMainFrame() && openerFrame && openerFrame->frameDocumentIsSameOriginAsTopDocument())
+        setCrossOriginOpenerPolicy(openerFrame->frameDocumentCOOP());
+
+    // Set cookieURL for proper navigator.cookieEnabled behavior.
+    // Even sandboxed documents need a valid cookieURL for navigator.cookieEnabled to work correctly per spec.
+    setCookieURL(ownerFrame->cookieURLForInheritance());
+
+    // Sandboxed iframes inherit limited privileges only
     if (isSandboxed(SandboxFlag::Origin)) {
         // If we're supposed to inherit our security origin from our owner,
         // but we're also sandboxed, the only thing we inherit is the ability
         // to load local resources. This lets about:blank iframes in file://
         // URL documents load images and other resources from the file system.
-        if (ownerFrame->document()->securityOrigin().canLoadLocalResources())
-            securityOrigin().grantLoadLocalResources();
+        if (RefPtr origin = ownerFrame->frameDocumentSecurityOrigin()) {
+            if (origin->canLoadLocalResources())
+                securityOrigin().grantLoadLocalResources();
+        }
         return;
     }
 
-    setCookieURL(ownerFrame->document()->cookieURL());
+    // Inherit the actual security origin to be same-origin with creator
     // We alias the SecurityOrigins to match Firefox, see Bug 15313
     // https://bugs.webkit.org/show_bug.cgi?id=15313
-    setSecurityOriginPolicy(ownerFrame->document()->securityOriginPolicy());
+    if (RefPtr origin = ownerFrame->frameDocumentSecurityOrigin())
+        setSecurityOriginPolicy(SecurityOriginPolicy::create(origin.releaseNonNull()));
 }
 
 void Document::initContentSecurityPolicy()

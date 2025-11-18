@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Cross-origin frame that creates about:blank child</title>
+</head>
+<body>
+<script>
+// This frame is loaded from http://127.0.0.1:8000
+// It creates an about:blank child iframe
+// The about:blank child should inherit this frame's origin (http://127.0.0.1:8000)
+
+var aboutBlankFrame = document.createElement('iframe');
+aboutBlankFrame.src = 'about:blank';
+
+aboutBlankFrame.onload = function() {
+    var parentOrigin = window.origin;
+    var aboutBlankOrigin;
+    var success = false;
+
+    try {
+        // Try to access the about:blank frame's origin
+        aboutBlankOrigin = aboutBlankFrame.contentWindow.origin;
+        success = (aboutBlankOrigin === parentOrigin);
+    } catch (e) {
+        // If we get a security error, the origin wasn't inherited
+        aboutBlankOrigin = 'SecurityError: ' + e.message;
+        success = false;
+    }
+
+    // Send results to parent window (the test page on localhost:8000)
+    window.parent.postMessage({
+        type: 'origin-test-result',
+        success: success,
+        parentOrigin: parentOrigin,
+        aboutBlankOrigin: aboutBlankOrigin
+    }, '*');
+};
+
+document.body.appendChild(aboutBlankFrame);
+</script>
+</body>
+</html>

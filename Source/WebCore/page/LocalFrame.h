@@ -377,6 +377,11 @@ private:
     void didFinishLoadInAnotherProcess() final;
     RefPtr<SecurityOrigin> frameDocumentSecurityOrigin() const final;
     String frameURLProtocol() const final;
+    URL cookieURLForInheritance() const final;
+    CrossOriginEmbedderPolicy frameDocumentCOEP() const final;
+    CrossOriginOpenerPolicy frameDocumentCOOP() const final;
+    bool frameDocumentIsSameOriginAsTopDocument() const final;
+    ContentSecurityPolicyResponseHeaders frameDocumentCSPHeaders() const final;
 
     FrameView* virtualView() const final;
     void disconnectView() final;

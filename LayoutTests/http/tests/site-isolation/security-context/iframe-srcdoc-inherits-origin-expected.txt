@@ -1,0 +1,4 @@
+
+
+PASS about:srcdoc iframe inherits SecurityOrigin from cross-origin parent with site isolation
+

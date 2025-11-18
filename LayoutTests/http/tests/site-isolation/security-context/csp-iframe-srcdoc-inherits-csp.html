@@ -1,0 +1,35 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<head>
+<title>about:srcdoc iframe inherits CSP from cross-origin parent with site isolation</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+async_test(function(t) {
+    // Create a cross-origin iframe (127.0.0.1 vs localhost) with CSP
+    // The cross-origin iframe will create an about:srcdoc child iframe
+    // With site isolation enabled, the cross-origin iframe is in a different process (RemoteFrame)
+    // The about:srcdoc child should inherit the CSP from its parent
+    //
+    // BUG CONTEXT: CSP should be inherited via inheritSecurityContextFromOwner()
+    // This test verifies CSP inheritance works for srcdoc across process boundaries
+
+    var crossOriginFrame = document.createElement('iframe');
+    crossOriginFrame.src = 'http://127.0.0.1:8000/site-isolation/security-context/resources/csp-iframe-srcdoc-inherits-csp-frame.html';
+
+    window.addEventListener('message', t.step_func(function(e) {
+        if (e.data.type === 'csp-srcdoc-inheritance-test-result') {
+            assert_true(e.data.cspViolationDetected, 'CSP violation should be detected in about:srcdoc child (CSP was inherited)');
+            assert_true(e.data.violationDocumentURI.indexOf('about:srcdoc') !== -1, 'Violation should be in about:srcdoc document');
+            t.done();
+        }
+    }));
+
+    document.body.appendChild(crossOriginFrame);
+}, 'about:srcdoc iframe inherits CSP from cross-origin parent with site isolation');
+</script>
+</body>
+</html>

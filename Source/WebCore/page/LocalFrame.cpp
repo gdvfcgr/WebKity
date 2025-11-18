@@ -1696,6 +1696,46 @@ String LocalFrame::frameURLProtocol() const
     return ""_s;
 }
 
+URL LocalFrame::cookieURLForInheritance() const
+{
+    if (RefPtr document = this->document())
+        return document->cookieURL();
+
+    return { };
+}
+
+CrossOriginEmbedderPolicy LocalFrame::frameDocumentCOEP() const
+{
+    if (RefPtr document = this->document())
+        return document->crossOriginEmbedderPolicy().isolatedCopy();
+
+    return { };
+}
+
+CrossOriginOpenerPolicy LocalFrame::frameDocumentCOOP() const
+{
+    if (RefPtr document = this->document())
+        return document->crossOriginOpenerPolicy().isolatedCopy();
+
+    return { };
+}
+
+bool LocalFrame::frameDocumentIsSameOriginAsTopDocument() const
+{
+    if (RefPtr document = this->document())
+        return document->isSameOriginAsTopDocument();
+
+    return false;
+}
+
+ContentSecurityPolicyResponseHeaders LocalFrame::frameDocumentCSPHeaders() const
+{
+    if (RefPtr document = this->document())
+        return document->contentSecurityPolicy()->responseHeaders();
+
+    return { };
+}
+
 } // namespace WebCore
 
 #undef FRAME_RELEASE_LOG_ERROR

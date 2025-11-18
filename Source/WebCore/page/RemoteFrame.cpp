@@ -193,6 +193,31 @@ String RemoteFrame::frameURLProtocol() const
     return frameTreeSyncData().frameURLProtocol;
 }
 
+URL RemoteFrame::cookieURLForInheritance() const
+{
+    return frameTreeSyncData().cookieURL;
+}
+
+CrossOriginEmbedderPolicy RemoteFrame::frameDocumentCOEP() const
+{
+    return frameTreeSyncData().frameDocumentCOEP;
+}
+
+CrossOriginOpenerPolicy RemoteFrame::frameDocumentCOOP() const
+{
+    return frameTreeSyncData().frameDocumentCOOP;
+}
+
+bool RemoteFrame::frameDocumentIsSameOriginAsTopDocument() const
+{
+    return frameTreeSyncData().frameDocumentIsSameOriginAsTopDocument;
+}
+
+ContentSecurityPolicyResponseHeaders RemoteFrame::frameDocumentCSPHeaders() const
+{
+    return frameTreeSyncData().frameDocumentCSPHeaders;
+}
+
 const SecurityOrigin& RemoteFrame::frameDocumentSecurityOriginOrOpaque() const
 {
     RefPtr securityOrigin = frameDocumentSecurityOrigin();
