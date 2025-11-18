@@ -44,7 +44,7 @@ class PathStream;
 class PathCG final : public PathImpl {
     WTF_MAKE_TZONE_ALLOCATED(PathCG);
 public:
-    static Ref<PathCG> create(std::span<const PathSegment> = { });
+    WEBCORE_EXPORT static Ref<PathCG> create(std::span<const PathSegment> = { });
     static Ref<PathCG> create(RetainPtr<CGMutablePathRef>&&);
 
     static PlatformPathPtr emptyPlatformPath();

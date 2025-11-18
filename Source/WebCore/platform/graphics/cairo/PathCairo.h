@@ -39,7 +39,7 @@ class PathStream;
 
 class PathCairo final : public PathImpl {
 public:
-    static Ref<PathCairo> create(std::span<const PathSegment> = { });
+    WEBCORE_EXPORT static Ref<PathCairo> create(std::span<const PathSegment> = { });
     static Ref<PathCairo> create(RefPtr<cairo_t>&&, RefPtr<PathStream>&& = nullptr);
     static PlatformPathPtr emptyPlatformPath();
 

@@ -42,7 +42,7 @@ class PathStream;
 
 class PathSkia final : public PathImpl {
 public:
-    static Ref<PathSkia> create(std::span<const PathSegment> = { });
+    WEBCORE_EXPORT static Ref<PathSkia> create(std::span<const PathSegment> = { });
     static PlatformPathPtr emptyPlatformPath();
 
     PlatformPathPtr platformPath() const;
