@@ -228,6 +228,7 @@ WI.settings = {
     showRulersDuringElementSelection: new WI.Setting("show-rulers-during-element-selection", true),
     showScopeChainOnPause: new WI.Setting("show-scope-chain-sidebar", true),
     showWhitespaceCharacters: new WI.Setting("show-whitespace-characters", false),
+    layers3DShowLayerContents: new WI.Setting("layers-3d-show-layer-contents", true),
     tabSize: new WI.Setting("tab-size", 4),
     timelinesAutoStop: new WI.Setting("timelines-auto-stop", true),
     timelineOverviewGroupBySourceCode: new WI.Setting("timeline-overview-group-by-source-code", true),
@@ -244,6 +245,7 @@ WI.settings = {
     experimentalLimitSourceCodeHighlighting: new WI.Setting("engineering-limit-source-code-highlighting", false),
     experimentalUseFuzzyMatchingForCSSCodeCompletion: new WI.Setting("experimental-use-fuzzy-matching-for-css-code-completion", true),
     experimentalUseStrictCheckForGlobMatching: new WI.Setting("experimental-use-strict-check-for-glob-matching", false),
+    experimentalLayers3DShowLayerContents: new WI.Setting("experimental-layers-3d-show-layer-contents", true),
 
     // Protocol
     protocolLogAsText: new WI.Setting("protocol-log-as-text", false),
