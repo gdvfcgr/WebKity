@@ -230,3 +230,10 @@ selectors = [
     { name = "_verticalScrollIndicatorColor", class = "UIScrollView" },
 ]
 requires = ["HAVE_UIKIT_SCROLLBAR_COLOR_SPI"]
+
+[[not-web-essential]]
+request = "rdar://165006869"
+selectors = [
+    { name = "_setDecelerationTrackingBehavior:", class = "UIScrollView" },
+]
+requires = ["HAVE_UISCROLLVIEW_DECELERATION_TRACKING_BEHAVIOR"]
