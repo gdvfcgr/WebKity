@@ -63,6 +63,10 @@ void InspectorCPUProfilerAgent::willDestroyFrontendAndBackend(DisconnectReason)
 
 Inspector::Protocol::ErrorStringOr<void> InspectorCPUProfilerAgent::startTracking()
 {
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return makeUnexpected("No environment"_s);
+
     if (m_tracking)
         return { };
 
@@ -72,13 +76,17 @@ Inspector::Protocol::ErrorStringOr<void> InspectorCPUProfilerAgent::startTrackin
 
     m_tracking = true;
 
-    m_frontendDispatcher->trackingStart(m_environment.executionStopwatch().elapsedTime().seconds());
+    m_frontendDispatcher->trackingStart(environment->executionStopwatch().elapsedTime().seconds());
 
     return { };
 }
 
 Inspector::Protocol::ErrorStringOr<void> InspectorCPUProfilerAgent::stopTracking()
 {
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return makeUnexpected("No environment"_s);
+
     if (!m_tracking)
         return { };
 
@@ -86,7 +94,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorCPUProfilerAgent::stopTracking
 
     m_tracking = false;
 
-    m_frontendDispatcher->trackingComplete(m_environment.executionStopwatch().elapsedTime().seconds());
+    m_frontendDispatcher->trackingComplete(environment->executionStopwatch().elapsedTime().seconds());
 
     return { };
 }
@@ -113,8 +121,12 @@ static Ref<Inspector::Protocol::CPUProfiler::ThreadInfo> buildThreadInfo(const T
 
 void InspectorCPUProfilerAgent::collectSample(const ResourceUsageData& data)
 {
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return;
+
     auto event = Inspector::Protocol::CPUProfiler::Event::create()
-        .setTimestamp(m_environment.executionStopwatch().elapsedTimeSince(data.timestamp).seconds())
+        .setTimestamp(environment->executionStopwatch().elapsedTimeSince(data.timestamp).seconds())
         .setUsage(data.cpuExcludingDebuggerThreads)
         .release();
 

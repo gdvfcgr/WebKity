@@ -268,6 +268,10 @@ public:
         if (!m_domAgent)
             return;
 
+        CheckedPtr environment = m_domAgent->m_environment.get();
+        if (!environment)
+            return;
+
         RefPtr node = dynamicDowncast<Node>(event.target());
         if (!node || m_domAgent->m_dispatchedEvents.contains(&event))
             return;
@@ -285,7 +289,7 @@ public:
             data->setBoolean("enabled"_s, !!node->document().fullscreen().fullscreenElement());
 #endif // ENABLE(FULLSCREEN_API)
 
-        auto timestamp = m_domAgent->m_environment.executionStopwatch().elapsedTime().seconds();
+        auto timestamp = environment->executionStopwatch().elapsedTime().seconds();
         m_domAgent->m_frontendDispatcher->didFireEvent(nodeId, event.type(), timestamp, data->size() ? WTFMove(data) : nullptr);
     }
 
@@ -3039,6 +3043,10 @@ Inspector::Protocol::DOM::EventListenerId InspectorDOMAgent::idForEventListener(
 #if ENABLE(VIDEO)
 void InspectorDOMAgent::mediaMetricsTimerFired()
 {
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return;
+
     // FIXME: remove metrics information for any media element when it's destroyed
 
     if (HTMLMediaElement::allMediaElements().isEmpty()) {
@@ -3067,7 +3075,7 @@ void InspectorDOMAgent::mediaMetricsTimerFired()
             iterator->value.isPowerEfficient = isPowerEfficient;
 
             if (auto nodeId = pushNodePathToFrontend(mediaElement.ptr())) {
-                auto timestamp = m_environment.executionStopwatch().elapsedTime().seconds();
+                auto timestamp = environment->executionStopwatch().elapsedTime().seconds();
                 m_frontendDispatcher->powerEfficientPlaybackStateChanged(nodeId, timestamp, iterator->value.isPowerEfficient);
             }
         }
