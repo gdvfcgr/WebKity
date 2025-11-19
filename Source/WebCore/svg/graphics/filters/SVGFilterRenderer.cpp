@@ -259,8 +259,10 @@ OptionSet<FilterRenderingMode> SVGFilterRenderer::supportedFilterRenderingModes(
 {
     OptionSet<FilterRenderingMode> modes = allFilterRenderingModes;
 
-    for (auto& effect : m_effects)
+    for (auto& term : m_expression) {
+        auto& effect = m_effects[term.index];
         modes = modes & effect->supportedFilterRenderingModes(preferredFilterRenderingModes);
+    }
 
     ASSERT(modes);
     return modes;
