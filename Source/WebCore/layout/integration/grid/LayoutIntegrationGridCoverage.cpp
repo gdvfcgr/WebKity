@@ -61,7 +61,7 @@ enum class GridAvoidanceReason : uint64_t {
     GridHasNonInitialMaxHeight = 1LLU << 13,
     GridHasNonZeroMinWidth = 1LLU << 14,
     GridHasGridTemplateAreas = 1LLU << 15,
-    GridHasNonInitialGridAutoFlow = 1LLU << 16,
+    GridHasColumnAutoFlow = 1LLU << 16,
     GridHasGaps = 1LLU << 17,
     GridIsOutOfFlow = 1LLU << 18,
     GridHasContainsSize = 1LLU << 19,
@@ -134,8 +134,11 @@ static OptionSet<GridAvoidanceReason> gridLayoutAvoidanceReason(const RenderGrid
     if (!renderGrid.firstInFlowChild())
         ADD_REASON_AND_RETURN_IF_NEEDED(GridIsEmpty, reasons, reasonCollectionMode);
 
-    if (renderGridStyle->gridAutoFlow() != RenderStyle::initialGridAutoFlow())
-        ADD_REASON_AND_RETURN_IF_NEEDED(GridHasNonInitialGridAutoFlow, reasons, reasonCollectionMode);
+    // GFC currently supports grid-auto-flow: row and row dense
+    // Column auto-flow is not yet supported
+    auto gridAutoFlow = renderGridStyle->gridAutoFlow();
+    if (gridAutoFlow.isColumn())
+        ADD_REASON_AND_RETURN_IF_NEEDED(GridHasColumnAutoFlow, reasons, reasonCollectionMode);
 
     if (!renderGridStyle->rowGap().isNormal() || !renderGridStyle->columnGap().isNormal())
         ADD_REASON_AND_RETURN_IF_NEEDED(GridHasGaps, reasons, reasonCollectionMode);
@@ -245,8 +248,6 @@ static OptionSet<GridAvoidanceReason> gridLayoutAvoidanceReason(const RenderGrid
     if (renderGridStyle->usedContain().contains(Style::ContainValue::Size))
         ADD_REASON_AND_RETURN_IF_NEEDED(GridHasContainsSize, reasons, reasonCollectionMode);
 
-    auto linesFromGridTemplateColumnsCount = gridTemplateColumns.sizes.size() + 1;
-    auto linesFromGridTemplateRowsCount = gridTemplateRows.sizes.size() + 1;
     for (CheckedRef gridItem : childrenOfType<RenderBox>(renderGrid)) {
         if (!gridItem->isRenderBlockFlow())
             ADD_REASON_AND_RETURN_IF_NEEDED(GridHasUnsupportedRenderer, reasons, reasonCollectionMode);
@@ -284,7 +285,7 @@ static OptionSet<GridAvoidanceReason> gridLayoutAvoidanceReason(const RenderGrid
 
         auto gridItemHasMargins = [&] {
             return gridItemStyle->marginBox().anyOf([](const Style::MarginEdge& marginEdge) {
-                return !marginEdge.isPossiblyZero();
+                return marginEdge.isAuto() || !marginEdge.isPossiblyZero();
             });
         };
         if (gridItemHasMargins())
@@ -301,23 +302,21 @@ static OptionSet<GridAvoidanceReason> gridLayoutAvoidanceReason(const RenderGrid
             ADD_REASON_AND_RETURN_IF_NEEDED(GridItemHasUnsupportedBlockAxisAlignment, reasons, reasonCollectionMode);
 
         auto& columnStart = gridItemStyle->gridItemColumnStart();
-        if (!columnStart.isExplicit() || !columnStart.namedGridLine().isEmpty() || columnStart.explicitPosition() < 0
-            || columnStart.explicitPosition() > static_cast<int>(linesFromGridTemplateColumnsCount))
+        // GFC supports: explicit positions (including negative), spans, and auto
+        // GFC does NOT support: named grid lines or zero values
+        if (columnStart.isExplicit() && (!columnStart.namedGridLine().isEmpty() || !columnStart.explicitPosition()))
             ADD_REASON_AND_RETURN_IF_NEEDED(GridItemHasUnsupportedColumnPlacement, reasons, reasonCollectionMode);
 
         auto& columnEnd = gridItemStyle->gridItemColumnEnd();
-        if (!columnEnd.isExplicit() || !columnEnd.namedGridLine().isEmpty() || columnEnd.explicitPosition() < 0
-            || columnEnd.explicitPosition() > static_cast<int>(linesFromGridTemplateColumnsCount))
+        if (columnEnd.isExplicit() && (!columnEnd.namedGridLine().isEmpty() || !columnEnd.explicitPosition()))
             ADD_REASON_AND_RETURN_IF_NEEDED(GridItemHasUnsupportedColumnPlacement, reasons, reasonCollectionMode);
 
         auto& rowStart = gridItemStyle->gridItemRowStart();
-        if (!rowStart.isExplicit() || !rowStart.namedGridLine().isEmpty() || rowStart.explicitPosition() < 0
-            || rowStart.explicitPosition() > static_cast<int>(linesFromGridTemplateRowsCount))
+        if (rowStart.isExplicit() && (!rowStart.namedGridLine().isEmpty() || !rowStart.explicitPosition()))
             ADD_REASON_AND_RETURN_IF_NEEDED(GridItemHasUnsupportedRowPlacement, reasons, reasonCollectionMode);
 
         auto& rowEnd = gridItemStyle->gridItemRowEnd();
-        if (!rowEnd.isExplicit() || !rowEnd.namedGridLine().isEmpty() || rowEnd.explicitPosition() < 0
-            || rowEnd.explicitPosition() > static_cast<int>(linesFromGridTemplateRowsCount))
+        if (rowEnd.isExplicit() && (!rowEnd.namedGridLine().isEmpty() || !rowEnd.explicitPosition()))
             ADD_REASON_AND_RETURN_IF_NEEDED(GridItemHasUnsupportedRowPlacement, reasons, reasonCollectionMode);
 
         if (gridItemStyle->writingMode().isVertical())
@@ -422,8 +421,8 @@ static void printReason(GridAvoidanceReason reason, TextStream& stream)
     case GridAvoidanceReason::GridHasGridTemplateAreas:
         stream << "grid has grid-template-areas";
         break;
-    case GridAvoidanceReason::GridHasNonInitialGridAutoFlow:
-        stream << "grid has non-initial grid-auto-flow";
+    case GridAvoidanceReason::GridHasColumnAutoFlow:
+        stream << "grid has column auto-flow";
         break;
     case GridAvoidanceReason::GridHasGaps:
         stream << "grid has gaps";
