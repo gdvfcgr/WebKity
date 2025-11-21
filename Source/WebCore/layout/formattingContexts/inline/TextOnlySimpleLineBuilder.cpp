@@ -202,6 +202,10 @@ InlineItemPosition TextOnlySimpleLineBuilder::placeInlineTextContent(const Rende
 
     auto nextItemIndex = layoutRange.startIndex();
     auto isAtSoftWrapOpportunityOrContentEnd = [&](auto& inlineTextItem) {
+        // In minimum content mode, treat every character boundary as a wrap opportunity
+        // to ensure we compute the true minimum width (widest single character/word).
+        if (intrinsicWidthMode() == IntrinsicWidthMode::Minimum && availableWidth() <= 0)
+            return true;
         if (inlineTextItem.isWhitespace())
             return true;
         if (nextItemIndex >= layoutRange.endIndex() || m_inlineItemList[nextItemIndex].isLineBreak())

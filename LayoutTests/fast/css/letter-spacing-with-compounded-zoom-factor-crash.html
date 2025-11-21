@@ -1,0 +1,24 @@
+<style>
+*:read-write { float: left; }
+.class3 { text-transform: full-width; letter-spacing: 37em; }
+*:nth-last-child(odd) { zoom: 8192; }
+*::first-letter, #x7 { -webkit-user-modify: read-only; float: inline-end; }
+</style>
+<script>
+function main() {
+try { window.find("abacate"); } catch (e) { }
+try { document.execCommand("justifyCenter", false, null); } catch (e) { }
+try { document.execCommand("bold", false, null); } catch (e) { }
+try { document.execCommand("italic", false, null); } catch (e) { }
+if (window.testRunner)
+    testRunner.dumpAsText();
+document.body.innerHTML = "PASS if no crash.";
+}
+</script>
+<body onload="main()">
+<div id="x7">
+<div contenteditable="true" class="class3">
+abacate
+</div>
+</div>
+</body>
