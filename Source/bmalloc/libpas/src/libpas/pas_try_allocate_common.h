@@ -34,6 +34,7 @@
 #include "pas_primitive_heap_ref.h"
 #include "pas_probabilistic_guard_malloc_allocator.h"
 #include "pas_segregated_heap_inlines.h"
+#include "pas_stats.h"
 #include "pas_system_heap.h"
 #include "pas_utils.h"
 
@@ -220,6 +221,9 @@ pas_try_allocate_common_impl_slow(
 
             result = pas_large_heap_try_allocate(&heap->large_heap, size, alignment, allocation_mode, config.config_ptr, &transaction);
             
+            if (result.did_succeed)
+                PAS_RECORD_STAT_MALLOC(pas_stats_heap_type_large, size);
+
             pas_heap_lock_unlock();
         } while (!pas_physical_memory_transaction_end(&transaction));
         
