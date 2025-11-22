@@ -571,8 +571,8 @@ constexpr double fasterTapSignificantZoomThreshold = 0.8;
 
 @interface WKFoundTextRange : UITextRange
 
-@property (nonatomic, copy) NSString *frameIdentifier;
 @property (nonatomic) NSUInteger order;
+@property (nonatomic, copy) NSString *uniqueFrameName;
 
 + (WKFoundTextRange *)foundTextRangeWithWebFoundTextRange:(WebKit::WebFoundTextRange)range;
 
@@ -15948,14 +15948,13 @@ ALLOW_DEPRECATED_DECLARATIONS_END
         }
     );
 
-    [range setFrameIdentifier:webRange.frameIdentifier.createNSString().get()];
+    [range setUniqueFrameName:webRange.uniqueFrameName.createNSString().get()];
     [range setOrder:webRange.order];
     return range.autorelease();
 }
 
 - (void)dealloc
 {
-    [_frameIdentifier release];
     [super dealloc];
 }
 
@@ -15991,7 +15990,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 - (WebKit::WebFoundTextRange)webFoundTextRange
 {
     WebKit::WebFoundTextRange::DOMData data { self.location, self.length };
-    return { data, self.frameIdentifier, self.order };
+    return { data, self.uniqueFrameName, self.order };
 }
 
 @end
@@ -16025,7 +16024,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 - (WebKit::WebFoundTextRange)webFoundTextRange
 {
     WebKit::WebFoundTextRange::PDFData data { self.startPage, self.startPageOffset, self.endPage, self.endPageOffset };
-    return { data, self.frameIdentifier, self.order };
+    return { data, self.uniqueFrameName, self.order };
 }
 
 @end

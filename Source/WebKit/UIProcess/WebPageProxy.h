@@ -2742,6 +2742,7 @@ public:
 #endif
 
     bool hasAllowedToRunInTheBackgroundActivity() const;
+    std::optional<WebCore::FrameIdentifier> getFrameIDByUniqueFrameName(const FrameTreeNodeData&, const AtomString& uniqueFrameName);
 
     template<typename M> void sendToProcessContainingFrame(std::optional<WebCore::FrameIdentifier>, M&&, OptionSet<IPC::SendOption> = { });
     template<typename M, typename C> void sendWithAsyncReplyToProcessContainingFrameWithoutDestinationIdentifier(std::optional<WebCore::FrameIdentifier>, M&&, C&&, OptionSet<IPC::SendOption> = { });

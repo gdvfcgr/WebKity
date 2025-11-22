@@ -117,6 +117,7 @@ std::optional<NavigationActionData> WebFrameLoaderClient::navigationActionData(c
         ResourceRequest { URL { requester.url } },
         requester.securityOrigin->data(),
         { },
+        { },
         WTFMove(originatingFrameID),
         originatingPageID,
         WTFMove(parentFrameID),

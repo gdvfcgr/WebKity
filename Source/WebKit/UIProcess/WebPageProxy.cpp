@@ -6380,7 +6380,14 @@ void WebPageProxy::findTextRangesForStringMatches(const String& string, OptionSe
 
 void WebPageProxy::replaceFoundTextRangeWithString(const WebFoundTextRange& range, const String& string)
 {
-    send(Messages::WebPage::ReplaceFoundTextRangeWithString(range, string));
+    getAllFrames([weakThis = WeakPtr { *this }, range, string](std::optional<FrameTreeNodeData>&& frames) mutable {
+        RefPtr protectedThis = weakThis.get();
+        if (!protectedThis || !frames)
+            return;
+
+        if (auto frameID = protectedThis->getFrameIDByUniqueFrameName(*frames, range.uniqueFrameName))
+            protectedThis->sendToProcessContainingFrame(*frameID, Messages::WebPage::ReplaceFoundTextRangeWithString(range, string));
+    });
 }
 
 void WebPageProxy::decorateTextRangeWithStyle(const WebFoundTextRange& range, FindDecorationStyle style)
@@ -6390,22 +6397,48 @@ void WebPageProxy::decorateTextRangeWithStyle(const WebFoundTextRange& range, Fi
 
 void WebPageProxy::scrollTextRangeToVisible(const WebFoundTextRange& range)
 {
-    send(Messages::WebPage::ScrollTextRangeToVisible(range));
+    getAllFrames([weakThis = WeakPtr { *this }, range](std::optional<FrameTreeNodeData>&& frames) mutable {
+        RefPtr protectedThis = weakThis.get();
+        if (!protectedThis || !frames)
+            return;
+
+        if (auto frameID = protectedThis->getFrameIDByUniqueFrameName(*frames, range.uniqueFrameName)) {
+            protectedThis->sendToProcessContainingFrame(*frameID, Messages::WebPage::ScrollTextRangeToVisible(range));
+            return;
+        }
+    });
 }
 
 void WebPageProxy::clearAllDecoratedFoundText()
 {
-    send(Messages::WebPage::ClearAllDecoratedFoundText());
+    forEachWebContentProcess([&](auto& process, auto pageID) {
+        process.send(Messages::WebPage::ClearAllDecoratedFoundText(), pageID);
+    });
 }
 
 void WebPageProxy::didBeginTextSearchOperation()
 {
-    send(Messages::WebPage::DidBeginTextSearchOperation());
+    forEachWebContentProcess([&](auto& process, auto pageID) {
+        process.send(Messages::WebPage::DidBeginTextSearchOperation(), pageID);
+    });
 }
 
 void WebPageProxy::requestRectForFoundTextRange(const WebFoundTextRange& range, CompletionHandler<void(WebCore::FloatRect)>&& callbackFunction)
 {
-    sendWithAsyncReply(Messages::WebPage::RequestRectForFoundTextRange(range), WTFMove(callbackFunction));
+    getAllFrames([callbackFunction = WTFMove(callbackFunction), weakThis = WeakPtr { *this }, range](std::optional<FrameTreeNodeData>&& frames) mutable {
+        RefPtr protectedThis = weakThis.get();
+        if (!protectedThis || !frames) {
+            callbackFunction({ });
+            return;
+        }
+
+        if (auto frameID = protectedThis->getFrameIDByUniqueFrameName(*frames, range.uniqueFrameName)) {
+            protectedThis->sendWithAsyncReplyToProcessContainingFrame(*frameID, Messages::WebPage::RequestRectForFoundTextRange(range), WTFMove(callbackFunction));
+            return;
+        }
+
+        callbackFunction({ });
+    });
 }
 
 void WebPageProxy::addLayerForFindOverlay(CompletionHandler<void(std::optional<WebCore::PlatformLayerIdentifier>)>&& callbackFunction)
@@ -16666,6 +16699,22 @@ std::optional<IPC::AsyncReplyID> WebPageProxy::sendWithAsyncReplyToProcessContai
             return targetPage.siteIsolatedProcess().sendWithAsyncReply(std::forward<M>(message), std::forward<C>(completionHandler), targetPage.identifierInSiteIsolatedProcess(), options);
         }
     );
+}
+
+std::optional<WebCore::FrameIdentifier> WebPageProxy::getFrameIDByUniqueFrameName(const FrameTreeNodeData& node, const AtomString& uniqueFrameName)
+{
+    if (node.info.isMainFrame && uniqueFrameName.isEmpty())
+        return node.info.frameID;
+
+    if (node.info.uniqueName == uniqueFrameName)
+        return node.info.frameID;
+
+    for (auto& child : node.children) {
+        if (auto foundFrameID = getFrameIDByUniqueFrameName(child, uniqueFrameName))
+            return foundFrameID;
+    }
+
+    return std::nullopt;
 }
 
 template<typename M, typename C> void WebPageProxy::sendWithAsyncReplyToProcessContainingFrameWithoutDestinationIdentifier(std::optional<WebCore::FrameIdentifier> frameID, M&& message, C&& completionHandler, OptionSet<IPC::SendOption> options)
