@@ -177,7 +177,8 @@ FloatRect AXIsolatedObject::convertRectToPlatformSpace(const FloatRect& rect, Ac
 
 bool AXIsolatedObject::isDetached() const
 {
-    return !wrapper() || [wrapper() axBackingObject] != this;
+    RetainPtr retainedWrapper = wrapper();
+    return !retainedWrapper || [retainedWrapper axBackingObject] != this;
 }
 
 void AXIsolatedObject::attachPlatformWrapper(AccessibilityObjectWrapper* wrapper)
@@ -198,7 +199,8 @@ void AXIsolatedObject::attachPlatformWrapper(AccessibilityObjectWrapper* wrapper
 
 void AXIsolatedObject::detachPlatformWrapper(AccessibilityDetachmentType detachmentType)
 {
-    [wrapper() detachIsolatedObject:detachmentType];
+    RetainPtr retainedWrapper = wrapper();
+    [retainedWrapper detachIsolatedObject:detachmentType];
 }
 
 AXCoreObject::AccessibilityChildrenVector AXIsolatedObject::allSortedLiveRegions() const
