@@ -73,7 +73,9 @@
 #include <@API_INCLUDE_PREFIX@/WebKitGeolocationManager.h>
 #include <@API_INCLUDE_PREFIX@/WebKitGeolocationPermissionRequest.h>
 #include <@API_INCLUDE_PREFIX@/WebKitHitTestResult.h>
+#if ENABLE(2022_GLIB_API)
 #include <@API_INCLUDE_PREFIX@/WebKitImage.h>
+#endif
 #include <@API_INCLUDE_PREFIX@/WebKitInputMethodContext.h>
 #include <@API_INCLUDE_PREFIX@/WebKitInstallMissingMediaPluginsPermissionRequest.h>
 #if !ENABLE(2022_GLIB_API)
@@ -94,6 +96,9 @@
 #include <@API_INCLUDE_PREFIX@/WebKitNotificationPermissionRequest.h>
 #include <@API_INCLUDE_PREFIX@/WebKitOptionMenu.h>
 #include <@API_INCLUDE_PREFIX@/WebKitOptionMenuItem.h>
+#if ENABLE(2022_GLIB_API)
+#include <@API_INCLUDE_PREFIX@/WebKitPageIcons.h>
+#endif
 #include <@API_INCLUDE_PREFIX@/WebKitPermissionRequest.h>
 #include <@API_INCLUDE_PREFIX@/WebKitPermissionStateQuery.h>
 #if !ENABLE(2022_GLIB_API)

@@ -104,6 +104,9 @@
 #include "WebKitWebInspectorPrivate.h"
 #include "WebKitWebViewBasePrivate.h"
 #include <WebCore/RefPtrCairo.h>
+#if ENABLE(2022_GLIB_API)
+#include "WebKitPageIcons.h"
+#endif
 #endif
 
 #if PLATFORM(WPE)
@@ -250,6 +253,10 @@ enum {
 
     PROP_THEME_COLOR,
     PROP_IS_IMMERSIVE_MODE_ENABLED,
+
+#if ENABLE(2022_GLIB_API)
+    PROP_PAGE_ICONS,
+#endif
 
     N_PROPERTIES,
 };
@@ -1207,6 +1214,11 @@ static void webkitWebViewGetProperty(GObject* object, guint propId, GValue* valu
     case PROP_IS_IMMERSIVE_MODE_ENABLED:
         g_value_set_boolean(value, webkit_web_view_is_immersive_mode_enabled(webView));
         break;
+#if ENABLE(2022_GLIB_API)
+    case PROP_PAGE_ICONS:
+        g_value_set_object(value, webkit_web_view_get_page_icons(webView));
+        break;
+#endif
     default:
         G_OBJECT_WARN_INVALID_PROPERTY_ID(object, propId, paramSpec);
     }
@@ -1770,6 +1782,19 @@ static void webkit_web_view_class_init(WebKitWebViewClass* webViewClass)
         nullptr, nullptr,
         FALSE,
         WEBKIT_PARAM_READABLE);
+
+#if ENABLE(2022_GLIB_API)
+    /**
+     * WebKitWebView:page-icons: (attributes org.gtk.Property.get=webkit_web_view_get_page_icons) (getter get_page_icons):
+     *
+     * Since: 2.52
+     */
+    sObjProperties[PROP_PAGE_ICONS] = g_param_spec_object(
+        "page-icons",
+        nullptr, nullptr,
+        WEBKIT_TYPE_PAGE_ICONS,
+        WEBKIT_PARAM_READABLE);
+#endif
 
     g_object_class_install_properties(gObjectClass, N_PROPERTIES, sObjProperties.data());
 
@@ -5949,3 +5974,19 @@ void webkit_web_view_leave_immersive_mode(WebKitWebView* webView)
         xrSystem->invalidate(PlatformXRSystem::InvalidationReason::Client);
 #endif
 }
+
+#if ENABLE(2022_GLIB_API)
+/**
+ * webkit_web_view_get_page_icons: (get-property page-icons):
+ * @web_view: a #WebKitWebView
+ *
+ * Returns: (transfer none): The current page icons.
+ *
+ * Since: 2.52
+ */
+WebKitPageIcons* webkit_web_view_get_page_icons(WebKitWebView* webView)
+{
+    g_return_val_if_fail(WEBKIT_IS_WEB_VIEW(webView), nullptr);
+    return nullptr;
+}
+#endif
