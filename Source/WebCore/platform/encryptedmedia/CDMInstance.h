@@ -85,7 +85,7 @@ enum class CDMInstanceHDCPStatus : uint8_t {
 
 // JavaScript's handle to a CDMInstance, must be used from the
 // main-thread only!
-class CDMInstance : public RefCounted<CDMInstance> {
+class CDMInstance : public ThreadSafeRefCounted<CDMInstance> {
 public:
     virtual ~CDMInstance() = default;
 
