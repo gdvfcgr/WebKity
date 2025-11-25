@@ -1070,13 +1070,13 @@ template<typename T, std::size_t TExtent, typename U, std::size_t UExtent>
     requires(TriviallyComparableOneByteCodeUnits<T, U>)
 size_t find(std::span<T, TExtent> haystack, std::span<U, UExtent> needle)
 {
-#if !HAVE(MEMMEM)
     if (needle.empty())
         return 0;
 
     if (haystack.size() < needle.size())
         return notFound;
 
+#if !HAVE(MEMMEM)
     size_t lastPossiblePosition = haystack.size() - needle.size();
 
     for (size_t i = 0; i <= lastPossiblePosition; ++i) {
