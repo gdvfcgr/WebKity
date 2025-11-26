@@ -14790,26 +14790,25 @@ void WebPageProxy::didRestoreScrollPosition()
 
 void WebPageProxy::getLoadDecisionForIcons(const HashMap<CallbackID, WebCore::LinkIcon>& icons)
 {
-    for (const auto& [loadIdentifier, icon] : icons) {
-        m_iconLoadingClient->getLoadDecisionForIcon(icon, [this, protectedThis = Ref { *this }, loadIdentifier] (CompletionHandler<void(API::Data*)>&& callback) {
-            if (!hasRunningProcess()) {
-                if (callback)
-                    callback(nullptr);
-                return;
-            }
+    m_iconLoadingClient->getLoadDecisionForIcons(icons, [this, icons, protectedThis = Ref { *this }] (HashSet<CallbackID>&& iconIdentifiers) {
+        WTF_ALWAYS_LOG("load decision: numIcons=" << iconIdentifiers.size() << " processRunning=" << hasRunningProcess());
+        if (iconIdentifiers.isEmpty() || !hasRunningProcess())
+            return;
 
-            if (!callback) {
+        for (const auto& loadIdentifier : icons.keys()) {
+            if (!iconIdentifiers.contains(loadIdentifier)) {
+                WTF_ALWAYS_LOG("WPP: DidGetLoadDecisionForIcon(false, " << loadIdentifier.toInteger() << ") -- no ID in loadable set");
                 sendWithAsyncReply(Messages::WebPage::DidGetLoadDecisionForIcon(false, loadIdentifier), [](auto) { });
-                return;
+            } else {
+                LinkIcon icon = icons.get(loadIdentifier);
+                WTF_ALWAYS_LOG("WPP: DidGetLoadDecisionForIcon(true, " << loadIdentifier.toInteger() << ") -- will load");
+                sendWithAsyncReply(Messages::WebPage::DidGetLoadDecisionForIcon(true, loadIdentifier), [weakThis = WeakPtr { *this }, loadIdentifier, icon = WTFMove(icon)](const IPC::SharedBufferReference& iconData) mutable {
+                    if (RefPtr protectedThis = weakThis.get())
+                        protectedThis->m_iconLoadingClient->iconLoaded(loadIdentifier, icon, iconData.isNull() ? nullptr : API::Data::create(iconData.span()).ptr());
+                });
             }
-            sendWithAsyncReply(Messages::WebPage::DidGetLoadDecisionForIcon(true, loadIdentifier), [callback = WTFMove(callback)](const IPC::SharedBufferReference& iconData) mutable {
-                if (!iconData.isNull())
-                    callback(API::Data::create(iconData.span()).ptr());
-                else
-                    callback(nullptr);
-            });
-        });
-    }
+        }
+    });
 }
 
 WebCore::UserInterfaceLayoutDirection WebPageProxy::userInterfaceLayoutDirection()

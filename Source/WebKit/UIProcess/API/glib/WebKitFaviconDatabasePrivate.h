@@ -20,6 +20,7 @@
 #pragma once
 
 #include "APIData.h"
+#include "CallbackID.h"
 #include "WebKitFaviconDatabase.h"
 #include <WebCore/LinkIcon.h>
 
