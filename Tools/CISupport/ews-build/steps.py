@@ -1365,6 +1365,11 @@ class CheckChangeRelevance(AnalyzeChange):
             # This build doesn't have a patch, it might be a force build.
             defer.returnValue(SUCCESS)
 
+        architecture = self.getProperty('architecture')
+        if architecture in ['mipsel', 'armv7']:
+            self.jsc_path_regexes.append(re.compile(rb'LayoutTests/js', re.IGNORECASE))
+            self.group_to_paths_mapping = self.jsc_path_regexes
+
         if self._patch_is_relevant(patch, self.getProperty('buildername', '')):
             yield self._addToLog('stdio', f'This {self.change_type.lower()} contains relevant changes.')
             defer.returnValue(SUCCESS)
