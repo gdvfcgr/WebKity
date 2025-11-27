@@ -78,8 +78,10 @@ static inline LegacyRenderSVGResource* requestPaintingResource(RenderSVGResource
         auto& visitedPaint = applyToFill ? style.visitedLinkFill() : style.visitedLinkStroke();
 
         // For `currentcolor`, 'color' already contains the 'visitedColor'.
-        if (auto visitedPaintColor = visitedPaint.tryColor(); visitedPaintColor && !visitedPaintColor->isCurrentColor()) {
-            if (auto visitedColor = style.colorResolvingCurrentColor(*visitedPaintColor); visitedColor.isValid())
+        if (auto visitedPaintColor = visitedPaint.tryColor()) {
+            if (visitedPaintColor->isCurrentColor())
+                color = style.visitedLinkColor();
+            else if (auto visitedColor = style.colorResolvingCurrentColor(*visitedPaintColor); visitedColor.isValid())
                 color = visitedColor.colorWithAlpha(color.alphaAsFloat());
         }
     }

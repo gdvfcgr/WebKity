@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2023, 2024 Igalia S.L.
+ * Copyright (C) 2025 Apple Inc. All rights reserved.
  *
  * This library is free software; you can redistribute it and/or
  * modify it under the terms of the GNU Library General Public
@@ -160,7 +161,9 @@ private:
         if (style.insideLink() == InsideLink::InsideVisited) {
             // FIXME: This code doesn't support the uri component of the visited link paint, https://bugs.webkit.org/show_bug.cgi?id=70006
             if (auto visitedLinkPaintColor = visitedLinkPaint.tryColor()) {
-                if (auto visitedColor = style.colorResolvingCurrentColor(*visitedLinkPaintColor); visitedColor.isValid())
+                if (visitedLinkPaintColor->isCurrentColor())
+                    color = style.visitedLinkColor();
+                else if (auto visitedColor = style.colorResolvingCurrentColor(*visitedLinkPaintColor); visitedColor.isValid())
                     color = visitedColor.colorWithAlpha(color.alphaAsFloat());
             }
         }
