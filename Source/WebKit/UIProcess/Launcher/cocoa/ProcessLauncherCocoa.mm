@@ -37,6 +37,7 @@
 #import <mach/mach_init.h>
 #import <mach/mach_traps.h>
 #import <mach/machine.h>
+#import <pal/cocoa/LockdownModeCocoa.h>
 #import <pal/spi/cocoa/ServersSPI.h>
 #import <spawn.h>
 #import <sys/param.h>
@@ -77,6 +78,10 @@ static std::pair<ASCIILiteral, RetainPtr<NSString>> serviceNameAndIdentifier(Pro
     case ProcessLauncher::ProcessType::Web: {
         bool useCaptivePortal = client && client->shouldEnableLockdownMode();
         bool useEnhancedSecurity = client && client->shouldEnableEnhancedSecurity();
+#if HAVE(ENHANCED_SECURITY_WEB_CONTENT_PROCESS)
+        if (!useCaptivePortal && !useEnhancedSecurity && PAL::isLockdownModeEnabled())
+            useEnhancedSecurity = true;
+#endif
         if (!hasExtensionsInAppBundle) {
             if (!useCaptivePortal && !useEnhancedSecurity)
                 return { "com.apple.WebKit.WebContent"_s, @"com.apple.WebKit.WebContent" };
