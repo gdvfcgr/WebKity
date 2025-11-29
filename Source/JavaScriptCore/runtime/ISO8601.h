@@ -253,8 +253,13 @@ constexpr bool isYearWithinLimits(double year)
     return year >= minYear && year <= maxYear;
 }
 
+constexpr bool isYearWithinLimits(int32_t year)
+{
+    return year >= minYear && year <= maxYear;
+}
+
 // https://tc39.es/proposal-temporal/#sec-temporal-isoyearmonthwithinlimits
-constexpr bool isYearMonthWithinLimits(double year, double month)
+constexpr bool isYearMonthWithinLimits(int32_t year, int32_t month)
 {
     if (!isYearWithinLimits(year))
         return false;
