@@ -795,14 +795,6 @@ bool isColorKeywordAllowed(CSSValueID id, const CSSParserContext& context)
 {
     switch (id) {
     case CSSValueWebkitFocusRingColor:
-        switch (context.mode) {
-        case UASheetMode:
-        case HTMLQuirksMode:
-            return true;
-        default:
-            return false;
-        }
-
 #if PLATFORM(COCOA)
     case CSSValueAppleSystemTertiaryFill:
 #endif
@@ -813,6 +805,14 @@ bool isColorKeywordAllowed(CSSValueID id, const CSSParserContext& context)
     case CSSValueAppleSystemOpaqueFill:
     case CSSValueAppleSystemOpaqueSecondaryFill:
 #endif
+        switch (context.mode) {
+        case UASheetMode:
+        case HTMLQuirksMode:
+            return true;
+        default:
+            return false;
+        }
+
     case CSSValueInternalDocumentTextColor:
         switch (context.mode) {
         case UASheetMode:
