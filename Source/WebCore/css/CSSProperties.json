@@ -638,6 +638,10 @@
                 "smaller",
                 "larger",
                 {
+                    "value": "math",
+                    "settings-flag": "cssMathDepthEnabled"
+                },
+                {
                     "value": "-webkit-xxx-large",
                     "status": "non-standard"
                 },
@@ -653,7 +657,7 @@
                 "style-builder-custom": "All",
                 "style-extractor-custom": true,
                 "high-priority": true,
-                "parser-grammar": "<absolute-size> | <relative-size> | <length-percentage [0,inf]> | <-webkit-absolute-size> | <-webkit-relative-size>",
+                "parser-grammar": "<absolute-size> | <relative-size> | <length-percentage [0,inf]> | math@(settings-flag=cssMathDepthEnabled) | <-webkit-absolute-size> | <-webkit-relative-size>",
                 "parser-exported": true
             },
             "specification": {

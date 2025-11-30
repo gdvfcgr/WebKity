@@ -5,8 +5,8 @@ FAIL intrinsic size of menclose with contain: size; contain-intrinsic-inline-siz
 FAIL inline-size of menclose with contain: size; contain-intrinsic-inline-size: 111px; assert_equals: expected 111 but got 91.15625
 FAIL intrinsic size of merror with contain: size; contain-intrinsic-inline-size: 111px; assert_equals: expected 111 but got 80
 FAIL inline-size of merror with contain: size; contain-intrinsic-inline-size: 111px; assert_equals: expected 111 but got 80
-FAIL intrinsic size of mfrac with contain: size; contain-intrinsic-inline-size: 111px; assert_equals: expected 111 but got 80
-FAIL inline-size of mfrac with contain: size; contain-intrinsic-inline-size: 111px; assert_equals: expected 111 but got 80
+FAIL intrinsic size of mfrac with contain: size; contain-intrinsic-inline-size: 111px; assert_equals: expected 111 but got 60
+FAIL inline-size of mfrac with contain: size; contain-intrinsic-inline-size: 111px; assert_equals: expected 111 but got 60
 PASS intrinsic size of mi with contain: size; contain-intrinsic-inline-size: 111px;
 PASS inline-size of mi with contain: size; contain-intrinsic-inline-size: 111px;
 FAIL intrinsic size of mmultiscripts with contain: size; contain-intrinsic-inline-size: 111px; assert_equals: expected 111 but got 140.890625
