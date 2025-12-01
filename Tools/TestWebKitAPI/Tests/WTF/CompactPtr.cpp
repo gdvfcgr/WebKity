@@ -41,6 +41,7 @@ namespace TestWebKitAPI {
 TEST(WTF_CompactPtr, Basic)
 {
     DerivedAlignedRefLogger a("a");
+    static DerivedAlignedRefLogger staticA("staticA");
 
     CompactPtr<AlignedRefLogger> empty;
     EXPECT_EQ(nullptr, empty.get());
@@ -50,6 +51,15 @@ TEST(WTF_CompactPtr, Basic)
         EXPECT_EQ(&a, ptr.get());
         EXPECT_EQ(&a, &*ptr);
         EXPECT_EQ(&a.name, &ptr->name);
+
+        // The following tests that encoding and decoding a pointer to a statically
+        // allocated object (which may potentially be outsized) also works.
+        // If the encoding / decoding works, then other functionality should also
+        // just work.
+        CompactPtr<AlignedRefLogger> sPtr(&staticA);
+        EXPECT_EQ(&staticA, sPtr.get());
+        EXPECT_EQ(&staticA, &*sPtr);
+        EXPECT_EQ(&staticA.name, &sPtr->name);
     }
 
     {
