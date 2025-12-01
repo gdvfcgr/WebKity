@@ -83,6 +83,7 @@ GLenum depthBufferFormat()
 BitmapTexture::BitmapTexture(const IntSize& size, OptionSet<Flags> flags)
     : m_flags(flags)
     , m_size(size)
+    , m_physicalSize(size)
     , m_pixelFormat(PixelFormat::RGBA8)
 {
 #if USE(GBM)
@@ -91,7 +92,7 @@ BitmapTexture::BitmapTexture(const IntSize& size, OptionSet<Flags> flags)
         if (flags.contains(Flags::ForceLinearBuffer))
             bufferFlags.add(MemoryMappedGPUBuffer::BufferFlag::ForceLinear);
 
-        m_memoryMappedGPUBuffer = MemoryMappedGPUBuffer::create(m_size, bufferFlags);
+        m_memoryMappedGPUBuffer = MemoryMappedGPUBuffer::create(m_physicalSize, bufferFlags);
 
         // Proceed as usual with GL texture creation if the dma-buf creation failed.
         // as we only want to allocate the dma-buf, but neither map it, nor create a texture now - but when we
@@ -214,6 +215,7 @@ void BitmapTexture::reset(const IntSize& size, OptionSet<Flags> flags)
     if (m_size == size)
         return;
     m_size = size;
+    m_physicalSize = m_size;
 
     GLint boundTexture = 0;
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &boundTexture);
@@ -227,7 +229,7 @@ void BitmapTexture::reset(const IntSize& size, OptionSet<Flags> flags)
         }
 
         // Recreate MemoryMappedGPUBuffer with new size.
-        m_memoryMappedGPUBuffer = MemoryMappedGPUBuffer::create(m_size, m_memoryMappedGPUBuffer->flags());
+        m_memoryMappedGPUBuffer = MemoryMappedGPUBuffer::create(m_physicalSize, m_memoryMappedGPUBuffer->flags());
 
         if (allocateTextureFromMemoryMappedGPUBuffer()) {
             glBindTexture(GL_TEXTURE_2D, boundTexture);
