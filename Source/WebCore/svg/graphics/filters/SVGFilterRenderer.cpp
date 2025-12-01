@@ -36,9 +36,9 @@ namespace WebCore {
 
 static constexpr unsigned maxCountChildNodes = 200;
 
-RefPtr<SVGFilterRenderer> SVGFilterRenderer::create(SVGElement *contextElement, SVGFilterElement& filterElement, OptionSet<FilterRenderingMode> preferredFilterRenderingModes, const FloatSize& filterScale, const FloatRect& filterRegion, const FloatRect& targetBoundingBox, const GraphicsContext& destinationContext, std::optional<RenderingResourceIdentifier> renderingResourceIdentifier)
+RefPtr<SVGFilterRenderer> SVGFilterRenderer::create(SVGElement *contextElement, SVGFilterElement& filterElement, const FilterInputs& inputs, const GraphicsContext& destinationContext, std::optional<RenderingResourceIdentifier> renderingResourceIdentifier)
 {
-    auto filter = adoptRef(*new SVGFilterRenderer(filterScale, filterRegion, targetBoundingBox, filterElement.primitiveUnits(), renderingResourceIdentifier));
+    auto filter = adoptRef(*new SVGFilterRenderer(inputs, filterElement.primitiveUnits(), renderingResourceIdentifier));
 
     auto result = buildExpression(contextElement, filterElement, filter, destinationContext);
     if (!result)
@@ -52,33 +52,43 @@ RefPtr<SVGFilterRenderer> SVGFilterRenderer::create(SVGElement *contextElement, 
     filter->setExpression(WTFMove(expression));
     filter->setEffects(WTFMove(effects));
 
-    filter->setFilterRenderingModes(preferredFilterRenderingModes);
+    filter->setFilterRenderingModes(inputs.renderingModes);
     return filter;
 }
 
-Ref<SVGFilterRenderer> SVGFilterRenderer::create(const FloatRect& targetBoundingBox, SVGUnitTypes::SVGUnitType primitiveUnits, SVGFilterExpression&& expression, FilterEffectVector&& effects, std::optional<RenderingResourceIdentifier> renderingResourceIdentifier, OptionSet<FilterRenderingMode> filterRenderingModes, const FloatSize& filterScale, const FloatRect& filterRegion)
+Ref<SVGFilterRenderer> SVGFilterRenderer::create(SVGUnitTypes::SVGUnitType primitiveUnits, SVGFilterExpression&& expression, FilterEffectVector&& effects, std::optional<RenderingResourceIdentifier> renderingResourceIdentifier, const FilterInputs& inputs)
 {
-    Ref filter = adoptRef(*new SVGFilterRenderer(targetBoundingBox, primitiveUnits, WTFMove(expression), WTFMove(effects), renderingResourceIdentifier, filterScale, filterRegion));
+    Ref filter = adoptRef(*new SVGFilterRenderer(inputs, primitiveUnits, WTFMove(expression), WTFMove(effects), renderingResourceIdentifier));
     // Setting filter rendering modes cannot be moved to the constructor because it ends up
     // calling supportedFilterRenderingModes() which is a virtual function.
-    filter->setFilterRenderingModes(filterRenderingModes);
+    filter->setFilterRenderingModes(inputs.renderingModes);
     return filter;
 }
 
-SVGFilterRenderer::SVGFilterRenderer(const FloatSize& filterScale, const FloatRect& filterRegion, const FloatRect& targetBoundingBox, SVGUnitTypes::SVGUnitType primitiveUnits, std::optional<RenderingResourceIdentifier> renderingResourceIdentifier)
-    : Filter(Filter::Type::SVGFilterRenderer, filterScale, filterRegion, renderingResourceIdentifier)
-    , m_targetBoundingBox(targetBoundingBox)
+SVGFilterRenderer::SVGFilterRenderer(const FilterInputs& inputs, SVGUnitTypes::SVGUnitType primitiveUnits, std::optional<RenderingResourceIdentifier> renderingResourceIdentifier)
+    : Filter(Filter::Type::SVGFilterRenderer, inputs.scale, inputs.filterRegion, renderingResourceIdentifier)
+    , m_targetBoundingBox(inputs.referenceBox)
     , m_primitiveUnits(primitiveUnits)
 {
 }
 
-SVGFilterRenderer::SVGFilterRenderer(const FloatRect& targetBoundingBox, SVGUnitTypes::SVGUnitType primitiveUnits, SVGFilterExpression&& expression, FilterEffectVector&& effects, std::optional<RenderingResourceIdentifier> renderingResourceIdentifier, const FloatSize& filterScale, const FloatRect& filterRegion)
-    : Filter(Filter::Type::SVGFilterRenderer, filterScale, filterRegion, renderingResourceIdentifier)
-    , m_targetBoundingBox(targetBoundingBox)
+SVGFilterRenderer::SVGFilterRenderer(const FilterInputs& inputs, SVGUnitTypes::SVGUnitType primitiveUnits, SVGFilterExpression&& expression, FilterEffectVector&& effects, std::optional<RenderingResourceIdentifier> renderingResourceIdentifier)
+    : Filter(Filter::Type::SVGFilterRenderer, inputs.scale, inputs.filterRegion, renderingResourceIdentifier)
+    , m_targetBoundingBox(inputs.referenceBox)
     , m_primitiveUnits(primitiveUnits)
     , m_expression(WTFMove(expression))
     , m_effects(WTFMove(effects))
 {
+}
+
+FilterInputs SVGFilterRenderer::inputs() const
+{
+    return {
+        .referenceBox = m_targetBoundingBox,
+        .filterRegion = filterRegion(),
+        .scale = filterScale(),
+        .renderingModes = filterRenderingModes(),
+    };
 }
 
 static std::optional<std::tuple<SVGFilterEffectGraph, FilterEffectGeometryMap>> buildFilterEffectGraph(SVGElement *contextElement, SVGFilterElement& filterElement, const SVGFilterRenderer& filter, const GraphicsContext& destinationContext)
