@@ -26,7 +26,7 @@
 #import "config.h"
 #import "_WKCaptionStyleMenuControllerAVKit.h"
 
-#if HAVE(AVLEGIBLEMEDIAOPTIONSMENUCONTROLLER)
+#if HAVE(AVLEGIBLEMEDIAOPTIONSMENUCONTROLLER) && PLATFORM(IOS_FAMILY)
 
 #import "_WKCaptionStyleMenuControllerInternal.h"
 

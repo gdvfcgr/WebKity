@@ -37,7 +37,7 @@
 
 #if PLATFORM(IOS_FAMILY)
 #import <UIKit/UIAction.h>
-#if HAVE(AVLEGIBLEMEDIAOPTIONSMENUCONTROLLER)
+#if HAVE(AVLEGIBLEMEDIAOPTIONSMENUCONTROLLER) && PLATFORM(IOS_FAMILY)
 #import <pal/spi/cocoa/AVKitSPI.h>
 #if __has_include(<AVKit/AVLegibleMediaOptionsMenuController.h>)
 #import <AVKit/AVLegibleMediaOptionsMenuController.h>
@@ -53,7 +53,7 @@
 - (void)notifyMenuWillOpen;
 - (void)notifyMenuDidClose;
 - (void)rebuildMenu;
-#if HAVE(AVLEGIBLEMEDIAOPTIONSMENUCONTROLLER)
+#if HAVE(AVLEGIBLEMEDIAOPTIONSMENUCONTROLLER) && PLATFORM(IOS_FAMILY)
 - (void)findAndDismissContextMenus;
 #endif
 @end
@@ -81,7 +81,7 @@
 
 static bool s_captionStyleMenuWillOpenCalled = false;
 static bool s_captionStyleMenuDidCloseCalled = false;
-#if HAVE(AVLEGIBLEMEDIAOPTIONSMENUCONTROLLER)
+#if HAVE(AVLEGIBLEMEDIAOPTIONSMENUCONTROLLER) && PLATFORM(IOS_FAMILY)
 static bool s_captionPreviewRequestedCalled = false;
 static NSString *s_lastPreviewProfileID = nil;
 #endif
@@ -101,7 +101,7 @@ static NSString *s_lastPreviewProfileID = nil;
 }
 @end
 
-#if HAVE(AVLEGIBLEMEDIAOPTIONSMENUCONTROLLER)
+#if HAVE(AVLEGIBLEMEDIAOPTIONSMENUCONTROLLER) && PLATFORM(IOS_FAMILY)
 @interface TestAVKitDelegate : NSObject<AVLegibleMediaOptionsMenuControllerDelegate>
 @end
 
@@ -276,7 +276,7 @@ public:
         Util::run(&s_captionStyleMenuDidCloseCalled);
     }
 
-#if HAVE(AVLEGIBLEMEDIAOPTIONSMENUCONTROLLER)
+#if HAVE(AVLEGIBLEMEDIAOPTIONSMENUCONTROLLER) && PLATFORM(IOS_FAMILY)
     void runAndWaitForCaptionPreviewRequested(Function<void()>&& function)
     {
         s_captionPreviewRequestedCalled = false;
@@ -511,7 +511,7 @@ TEST_F(CaptionPreferenceTests, CaptionStyleMenuDelegate)
     });
 }
 
-#if HAVE(AVLEGIBLEMEDIAOPTIONSMENUCONTROLLER)
+#if HAVE(AVLEGIBLEMEDIAOPTIONSMENUCONTROLLER) && PLATFORM(IOS_FAMILY)
 TEST_F(CaptionPreferenceTests, AVKitMenuControllerIntegration)
 {
     if (!CaptionUserPreferencesMediaAF::canSetActiveProfileID())
