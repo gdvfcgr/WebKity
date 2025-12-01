@@ -28,3 +28,31 @@
     bottom: 6px;
     inset-inline-end: 6px;
 }
+
+.accessibility-tree-container {
+    position: absolute;
+    top: 35px;
+    inset-inline-end: 6px;
+}
+
+.accessibility-tree-container img {
+    width: 40px;
+    height: 40px;
+}
+
+.disabled-element {
+    opacity: 0.5;
+}
+
+.accessibility-warning {
+    color: orange;
+    font-weight: bold;
+    margin-left: 6px;
+}
+
+.accessibility-warning-icon {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-left: 4px;
+}

@@ -38,6 +38,18 @@ WI.DOMNodeDetailsSidebarPanel = class DOMNodeDetailsSidebarPanel extends WI.DOMD
 
     // Public
 
+    supportsDOMNode(nodeToInspect)
+    {
+        let tabContentView = WI.tabBrowser?.selectedTabContentView;
+        if (tabContentView?.contentBrowser) {
+            let currentContentView = tabContentView.contentBrowser.currentContentView;
+            if (currentContentView?.representedObject instanceof WI.AccessibilityTree)
+                return false;
+        }
+
+        return super.supportsDOMNode(nodeToInspect);
+    }
+
     closed()
     {
         if (this.didInitialLayout) {
@@ -105,39 +117,9 @@ WI.DOMNodeDetailsSidebarPanel = class DOMNodeDetailsSidebarPanel extends WI.DOMD
         }
 
         if (this._accessibilitySupported()) {
-            this._accessibilityEmptyRow = new WI.DetailsSectionRow(WI.UIString("No Accessibility Information"));
-            this._accessibilityNodeActiveDescendantRow = new WI.DetailsSectionSimpleRow(WI.UIString("Shared Focus"));
-            this._accessibilityNodeBusyRow = new WI.DetailsSectionSimpleRow(WI.UIString("Busy"));
-            this._accessibilityNodeCheckedRow = new WI.DetailsSectionSimpleRow(WI.UIString("Checked"));
-            this._accessibilityNodeSwitchStateRow = new WI.DetailsSectionSimpleRow(WI.UIString("State"));
-            this._accessibilityNodeChildrenRow = new WI.DetailsSectionSimpleRow(WI.UIString("Children"));
-            this._accessibilityNodeControlsRow = new WI.DetailsSectionSimpleRow(WI.UIString("Controls"));
-            this._accessibilityNodeCurrentRow = new WI.DetailsSectionSimpleRow(WI.UIString("Current"));
-            this._accessibilityNodeDisabledRow = new WI.DetailsSectionSimpleRow(WI.UIString("Disabled"));
-            this._accessibilityNodeExpandedRow = new WI.DetailsSectionSimpleRow(WI.UIString("Expanded"));
-            this._accessibilityNodeFlowsRow = new WI.DetailsSectionSimpleRow(WI.UIString("Flows"));
-            this._accessibilityNodeFocusedRow = new WI.DetailsSectionSimpleRow(WI.UIString("Focused"));
-            this._accessibilityNodeHeadingLevelRow = new WI.DetailsSectionSimpleRow(WI.UIString("Heading Level"));
-            this._accessibilityNodehierarchyLevelRow = new WI.DetailsSectionSimpleRow(WI.UIString("Hierarchy Level"));
-            this._accessibilityNodeIgnoredRow = new WI.DetailsSectionSimpleRow(WI.UIString("Ignored"));
-            this._accessibilityNodeInvalidRow = new WI.DetailsSectionSimpleRow(WI.UIString("Invalid"));
-            this._accessibilityNodeLiveRegionStatusRow = new WI.DetailsSectionSimpleRow(WI.UIString("Live"));
-            this._accessibilityNodeMouseEventRow = new WI.DetailsSectionSimpleRow("");
-            this._accessibilityNodeLabelRow = new WI.DetailsSectionSimpleRow(WI.UIString("Label"));
-            this._accessibilityNodeOwnsRow = new WI.DetailsSectionSimpleRow(WI.UIString("Owns"));
-            this._accessibilityNodeParentRow = new WI.DetailsSectionSimpleRow(WI.UIString("Parent"));
-            this._accessibilityNodePressedRow = new WI.DetailsSectionSimpleRow(WI.UIString("Pressed"));
-            this._accessibilityNodeReadonlyRow = new WI.DetailsSectionSimpleRow(WI.UIString("Readonly"));
-            this._accessibilityNodeRequiredRow = new WI.DetailsSectionSimpleRow(WI.UIString("Required"));
-            this._accessibilityNodeRoleRow = new WI.DetailsSectionSimpleRow(WI.UIString("Role"));
-            this._accessibilityNodeSelectedRow = new WI.DetailsSectionSimpleRow(WI.UIString("Selected"));
-            this._accessibilityNodeSelectedChildrenRow = new WI.DetailsSectionSimpleRow(WI.UIString("Selected Items"));
-
-            this._accessibilityGroup = new WI.DetailsSectionGroup([this._accessibilityEmptyRow]);
-            var accessibilitySection = new WI.DetailsSection("dom-node-accessibility", WI.UIString("Accessibility"), [this._accessibilityGroup]);
-
-            this.contentView.element.appendChild(accessibilitySection.element);
-        }
+            this._accessibilitySection = new WI.AccessibilityDetailsSection(this.domNode);
+            this.contentView.element.appendChild(this._accessibilitySection.element);
+       }
     }
 
     layout()
@@ -153,7 +135,10 @@ WI.DOMNodeDetailsSidebarPanel = class DOMNodeDetailsSidebarPanel extends WI.DOMD
         this._refreshEventListeners();
         this._refreshDataBindings();
         this._refreshAssociatedData();
-        this._refreshAccessibility();
+        if (this._accessibilitySection) {
+            this._accessibilitySection.domNode = this.domNode;
+            this._accessibilitySection._refreshProperties();
+        }
     }
 
     sizeDidChange()
@@ -832,7 +817,7 @@ WI.DOMNodeDetailsSidebarPanel = class DOMNodeDetailsSidebarPanel extends WI.DOMD
         if (event.data.node !== this.domNode)
             return;
         this._refreshAttributes();
-        this._refreshAccessibility();
+        this._accessibilitySection._refreshProperties();
         this._refreshDataBindings();
     }
 
