@@ -1202,9 +1202,14 @@ template<typename SizeType> LayoutUnit RenderFlexibleBox::computeMainSizeFromAsp
         if (flexItem.style().boxSizing() == BoxSizing::BorderBox)
             crossSize -= isHorizontalFlow() ? flexItem.verticalBorderAndPaddingExtent() : flexItem.horizontalBorderAndPaddingExtent();
     }
-
     auto preferredAspectRatio = preferredAspectRatioForFlexItem(flexItem);
-    return std::max(0_lu, LayoutUnit(crossSize * preferredAspectRatio) - borderAndPadding);
+    auto computedMainSizeFromCross = std::max(0_lu, LayoutUnit(crossSize * preferredAspectRatio));
+    if (flexItem.style().boxSizingForAspectRatio() == BoxSizing::ContentBox
+        && ((flexItem.style().overflowX() == Overflow::Clip || flexItem.style().overflowX() == Overflow::Hidden)
+        && (flexItem.style().overflowY() == Overflow::Clip || flexItem.style().overflowY() == Overflow::Hidden))) {
+        return computedMainSizeFromCross + (isHorizontalFlow() ? flexItem.verticalBorderAndPaddingExtent() : flexItem.horizontalBorderAndPaddingExtent());
+    }
+    return computedMainSizeFromCross - borderAndPadding;
 }
 
 void RenderFlexibleBox::setFlowAwareLocationForFlexItem(RenderBox& flexItem, const LayoutPoint& location)
