@@ -32,24 +32,13 @@
 namespace WTF {
 
 // Value will be deleted lazily upon rehash or amortized over time. For manual cleanup, call removeNullReferences().
-template<typename KeyType, typename ValueType, typename WeakPtrImpl>
+template<typename KeyType, typename ValueType, typename WeakPtrImplType>
 class WeakHashMap final {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(WeakHashMap);
 public:
-
-    using RefType = Ref<WeakPtrImpl>;
-    using KeyTraits = HashTraits<KeyType>;
+    using WeakKeyType = WeakPtr<KeyType, WeakPtrImplType>;
     using ValueTraits = HashTraits<ValueType>;
-    using WeakHashImplMap = HashMap<RefType, ValueType>;
-
-    struct PeekKeyValuePairTraits : KeyValuePairHashTraits<HashTraits<KeyType&>, HashTraits<ValueType&>> {
-        static constexpr bool hasIsEmptyValueFunction = true;
-        static bool isEmptyValue(const typename KeyValuePairHashTraits<HashTraits<KeyType&>, HashTraits<ValueType&>>::TraitType& value)
-        {
-            return isHashTraitsEmptyValue<KeyTraits>(value.key);
-        }
-    };
-    using PeekKeyValuePairType = typename PeekKeyValuePairTraits::TraitType;
+    using MapType = HashMap<WeakKeyType, ValueType>;
 
     struct PeekType {
         KeyType& key;
@@ -94,15 +83,13 @@ public:
         ALWAYS_INLINE IteratorPeekType makePeek()
         {
             auto* entry = m_position.get();
-            auto* key = static_cast<KeyType*>(entry->key->template get<KeyType>());
-            return IteratorPeekType { *key, entry->value };
+            return IteratorPeekType { *entry->key.get(), entry->value };
         }
 
         ALWAYS_INLINE IteratorPeekType makePeek() const
         {
             auto* entry = m_position.get();
-            auto* key = static_cast<KeyType*>(entry->key->template get<KeyType>());
-            return IteratorPeekType { *key, const_cast<ValueType&>(entry->value) };
+            return IteratorPeekType { *entry->key.get(), const_cast<ValueType&>(entry->value) };
         }
 
         void advance()
@@ -126,9 +113,9 @@ public:
         unsigned m_advanceCount { 0 };
     };
 
-    class WeakHashMapIterator : public WeakHashMapIteratorBase<WeakHashMap, typename WeakHashImplMap::iterator, PeekPtrType, PeekType> {
+    class WeakHashMapIterator : public WeakHashMapIteratorBase<WeakHashMap, typename MapType::iterator, PeekPtrType, PeekType> {
     public:
-        using Base = WeakHashMapIteratorBase<WeakHashMap, typename WeakHashImplMap::iterator, PeekPtrType, PeekType>;
+        using Base = WeakHashMapIteratorBase<WeakHashMap, typename MapType::iterator, PeekPtrType, PeekType>;
 
         bool operator==(const WeakHashMapIterator& other) const { return Base::m_position == other.Base::m_position; }
 
@@ -143,16 +130,16 @@ public:
         }
 
     private:
-        WeakHashMapIterator(WeakHashMap& map, typename WeakHashImplMap::iterator position)
+        WeakHashMapIterator(WeakHashMap& map, typename MapType::iterator position)
             : Base { map, position }
         { }
 
         template <typename, typename, typename> friend class WeakHashMap;
     };
 
-    class WeakHashMapConstIterator : public WeakHashMapIteratorBase<const WeakHashMap, typename WeakHashImplMap::const_iterator, const PeekPtrType, const PeekType> {
+    class WeakHashMapConstIterator : public WeakHashMapIteratorBase<const WeakHashMap, typename MapType::const_iterator, const PeekPtrType, const PeekType> {
     public:
-        using Base = WeakHashMapIteratorBase<const WeakHashMap, typename WeakHashImplMap::const_iterator, const PeekPtrType, const PeekType>;
+        using Base = WeakHashMapIteratorBase<const WeakHashMap, typename MapType::const_iterator, const PeekPtrType, const PeekType>;
 
         bool operator==(const WeakHashMapConstIterator& other) const { return Base::m_position == other.Base::m_position; }
 
@@ -167,7 +154,7 @@ public:
         }
 
     private:
-        WeakHashMapConstIterator(const WeakHashMap& map, typename WeakHashImplMap::const_iterator position)
+        WeakHashMapConstIterator(const WeakHashMap& map, typename MapType::const_iterator position)
             : Base { map, position }
         { }
 
@@ -198,7 +185,7 @@ public:
     AddResult ensure(const KeyType& key, NOESCAPE Functor&& functor)
     {
         amortizedCleanupIfNeeded();
-        auto result = m_map.ensure(makeKeyImpl(key), functor);
+        auto result = m_map.ensure(key, functor);
         return AddResult { WeakHashMapIterator(*this, result.iterator), result.isNewEntry };
     }
 
@@ -206,7 +193,7 @@ public:
     AddResult add(const KeyType& key, T&& value)
     {
         amortizedCleanupIfNeeded();
-        auto addResult = m_map.add(makeKeyImpl(key), std::forward<T>(value));
+        auto addResult = m_map.add(key, std::forward<T>(value));
         return AddResult { WeakHashMapIterator(*this, addResult.iterator), addResult.isNewEntry };
     }
 
@@ -214,71 +201,50 @@ public:
     AddResult set(const T& key, V&& value)
     {
         amortizedCleanupIfNeeded();
-        auto addResult = m_map.set(makeKeyImpl(key), std::forward<V>(value));
+        auto addResult = m_map.set(key, std::forward<V>(value));
         return AddResult { WeakHashMapIterator(*this, addResult.iterator), addResult.isNewEntry };
     }
 
     iterator find(const KeyType& key)
     {
         increaseOperationCountSinceLastCleanup();
-        auto* keyImpl = keyImplIfExists(key);
-        if (!keyImpl)
-            return end();
-        return WeakHashMapIterator(*this, m_map.find(*keyImpl));
+        return WeakHashMapIterator(*this, m_map.find(key));
     }
 
     const_iterator find(const KeyType& key) const
     {
         increaseOperationCountSinceLastCleanup();
-        auto* keyImpl = keyImplIfExists(key);
-        if (!keyImpl)
-            return end();
-        return WeakHashMapConstIterator(*this, m_map.find(*keyImpl));
+        return WeakHashMapConstIterator(*this, m_map.find(key));
     }
 
     bool contains(const KeyType& key) const
     {
         increaseOperationCountSinceLastCleanup();
-        auto* keyImpl = keyImplIfExists(key);
-        if (!keyImpl)
-            return false;
-        return m_map.contains(*keyImpl);
+        return m_map.contains(key);
     }
 
     typename ValueTraits::TakeType take(const KeyType& key)
     {
         amortizedCleanupIfNeeded();
-        auto* keyImpl = keyImplIfExists(key);
-        if (!keyImpl)
-            return ValueTraits::take(ValueTraits::emptyValue());
-        return m_map.take(*keyImpl);
+        return m_map.take(key);
     }
 
     std::optional<ValueType> takeOptional(const KeyType& key)
     {
         amortizedCleanupIfNeeded();
-        auto* keyImpl = keyImplIfExists(key);
-        if (!keyImpl)
-            return std::nullopt;
-        return m_map.takeOptional(*keyImpl);
+        return m_map.takeOptional(key);
     }
 
     typename ValueTraits::PeekType get(const KeyType& key) const
     {
         increaseOperationCountSinceLastCleanup();
-        auto* keyImpl = keyImplIfExists(key);
-        if (!keyImpl)
-            return ValueTraits::peek(ValueTraits::emptyValue());
-        return m_map.get(*keyImpl);
+        return m_map.get(key);
     }
 
     std::optional<ValueType> getOptional(const KeyType& key) const
     {
         increaseOperationCountSinceLastCleanup();
-        auto* keyImpl = keyImplIfExists(key);
-        if (!keyImpl)
-            return std::nullopt;
-        return m_map.getOptional(*keyImpl);
+        return m_map.getOptional(key);
     }
 
     bool remove(iterator it)
@@ -291,19 +257,15 @@ public:
     bool remove(const KeyType& key)
     {
         amortizedCleanupIfNeeded();
-        auto* keyImpl = keyImplIfExists(key);
-        if (!keyImpl)
-            return false;
-        return m_map.remove(keyImpl);
+        return m_map.remove(key);
     }
 
     template<typename Functor>
     bool removeIf(NOESCAPE Functor&& functor)
     {
         bool result = m_map.removeIf([&](auto& entry) {
-            auto* key = static_cast<KeyType*>(entry.key->template get<KeyType>());
-            bool isReleasedWeakKey = !key;
-            if (isReleasedWeakKey)
+            auto* key = entry.key.get();
+            if (!key)
                 return true;
             PeekType peek { *key, entry.value };
             return functor(peek);
@@ -385,21 +347,7 @@ private:
             const_cast<WeakHashMap&>(*this).removeNullReferences();
     }
 
-    template <typename T>
-    static RefType makeKeyImpl(const T& key)
-    {
-        return WeakRef<T, WeakPtrImpl>(key).releaseImpl();
-    }
-
-    template <typename T>
-    static WeakPtrImpl* keyImplIfExists(const T& key)
-    {
-        if (auto* impl = key.weakImplIfExists(); impl && *impl)
-            return impl;
-        return nullptr;
-    }
-
-    WeakHashImplMap m_map;
+    MapType m_map;
     mutable unsigned m_operationCountSinceLastCleanup { 0 };
     mutable unsigned m_maxOperationCountWithoutCleanup { 0 };
 
