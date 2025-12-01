@@ -54,6 +54,9 @@ public:
     static unsigned numberOfCPUPaintingThreads();
     static unsigned numberOfGPUPaintingThreads();
     static bool shouldUseLinearTileTextures();
+#if PLATFORM(WPE)
+    static bool shouldUseVivanteSuperTiledTileTextures();
+#endif
 
     bool useThreadedRendering() const { return m_workerPool; }
 

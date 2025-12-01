@@ -49,7 +49,10 @@ public:
     ~MemoryMappedGPUBuffer();
 
     enum class BufferFlag : uint8_t {
-        ForceLinear = 1 << 0
+        ForceLinear = 1 << 0,
+#if PLATFORM(WPE)
+        ForceVivanteSuperTiled = 1 << 1
+#endif
     };
 
     // Will only return a MemoryMappedGPUBuffer, if gbm_bo allocation + mapping to userland + EGLImage creation succeeded.
@@ -69,7 +72,6 @@ public:
     // You need to obtain an AccessScope, fencing the write operation.
     class AccessScope;
     void updateContents(AccessScope&, const void* srcData, const IntRect& targetRect, unsigned bytesPerLine);
-    void updateContents(AccessScope&, const MemoryMappedGPUBuffer& srcBuffer, const IntRect& targetRect);
 
     // You need to obtain an AccessScope, fencing the read operation.
     std::span<uint32_t> mappedDataSpan(AccessScope&) const;
@@ -99,6 +101,9 @@ public:
 
     bool isMapped() const { return !!m_mappedData; }
     bool isLinear() const;
+#if PLATFORM(WPE)
+    bool isVivanteSuperTiled() const;
+#endif
 
 private:
     MemoryMappedGPUBuffer(const IntSize&, OptionSet<BufferFlag>);
@@ -114,6 +119,11 @@ private:
     bool allocate(struct gbm_device*, const GLDisplay::BufferFormat&);
     bool createDMABufFromGBMBufferObject();
     UnixFileDescriptor exportGBMBufferObjectAsDMABuf(unsigned planeIndex);
+
+    void updateContentsInLinearFormat(AccessScope&, const void* srcData, const IntRect& targetRect, unsigned bytesPerLine);
+#if PLATFORM(WPE)
+    void updateContentsInVivanteSuperTiledFormat(AccessScope&, const void* srcData, const IntRect& targetRect, unsigned bytesPerLine);
+#endif
 
     int primaryPlaneDmaBufFD() const;
     uint32_t primaryPlaneDmaBufStride() const;

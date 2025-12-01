@@ -33,6 +33,9 @@
 #include "IntRect.h"
 #include "Logging.h"
 #include "PlatformDisplay.h"
+#if PLATFORM(WPE)
+#include "VivanteSuperTiledTextureInlines.h"
+#endif
 #include <epoxy/egl.h>
 #include <fcntl.h>
 #include <linux/dma-buf.h>
@@ -51,6 +54,11 @@ MemoryMappedGPUBuffer::MemoryMappedGPUBuffer(const IntSize& size, OptionSet<Buff
     : m_size(size)
     , m_flags(flags)
 {
+#if PLATFORM(WPE)
+    ASSERT(m_flags.contains(BufferFlag::ForceLinear) || m_flags.contains(BufferFlag::ForceVivanteSuperTiled));
+#else
+    ASSERT(m_flags.contains(BufferFlag::ForceLinear));
+#endif
 }
 
 MemoryMappedGPUBuffer::~MemoryMappedGPUBuffer()
@@ -80,15 +88,24 @@ std::unique_ptr<MemoryMappedGPUBuffer> MemoryMappedGPUBuffer::create(const IntSi
             if (format.fourcc != preferredDMABufFormat)
                 continue;
 
-            if (!flags.contains(BufferFlag::ForceLinear))
+            if (flags.contains(BufferFlag::ForceLinear)) {
+                if (format.modifiers.contains(DRM_FORMAT_MOD_LINEAR)) {
+                    // If a linear buffer is requested - only allow a single modifier.
+                    auto useFormat = format;
+                    useFormat.modifiers = { DRM_FORMAT_MOD_LINEAR };
+                    return useFormat;
+                }
+#if PLATFORM(WPE)
+            } else if (flags.contains(BufferFlag::ForceVivanteSuperTiled)) {
+                if (format.modifiers.contains(DRM_FORMAT_MOD_VIVANTE_SUPER_TILED)) {
+                    // If a Vivante super-tiled buffer is requested - only allow a single modifier.
+                    auto useFormat = format;
+                    useFormat.modifiers = { DRM_FORMAT_MOD_VIVANTE_SUPER_TILED };
+                    return useFormat;
+                }
+#endif
+            } else
                 return format;
-
-            if (format.modifiers.contains(DRM_FORMAT_MOD_LINEAR)) {
-                // If a linear buffer is requested - only allow a single modifier.
-                auto useFormat = format;
-                useFormat.modifiers = { DRM_FORMAT_MOD_LINEAR };
-                return useFormat;
-            }
         }
 
         return std::nullopt;
@@ -100,6 +117,13 @@ std::unique_ptr<MemoryMappedGPUBuffer> MemoryMappedGPUBuffer::create(const IntSi
         WTFLogAlways("ERROR: ForceLinear flag set but DRM_FORMAT_MOD_LINEAR not supported by the negotiated buffer format. Aborting ..."); // NOLINT
         CRASH();
     }
+
+#if PLATFORM(WPE)
+    if (flags.contains(BufferFlag::ForceVivanteSuperTiled) && (!bufferFormat.has_value() || !bufferFormat->modifiers.contains(DRM_FORMAT_MOD_VIVANTE_SUPER_TILED))) {
+        WTFLogAlways("ERROR: ForceVivanteSuperTiled flag set but DRM_FORMAT_MOD_VIVANTE_SUPER_TILED not supported by the negotiated buffer format. Aborting ..."); // NOLINT
+        CRASH();
+    }
+#endif
 
     if (!bufferFormat.has_value()) {
         LOG_ERROR("MemoryMappedGPUBuffer::create(), failed to negotiate buffer format");
@@ -126,6 +150,13 @@ bool MemoryMappedGPUBuffer::allocate(struct gbm_device* device, const GLDisplay:
     if (!bufferFormat.modifiers.isEmpty())
         m_bo = gbm_bo_create_with_modifiers2(device, m_size.width(), m_size.height(), bufferFormat.fourcc.value, bufferFormat.modifiers.span().data(), bufferFormat.modifiers.size(), GBM_BO_USE_RENDERING);
 
+#if PLATFORM(WPE)
+    if (m_flags.contains(BufferFlag::ForceVivanteSuperTiled) && !m_bo) {
+        WTFLogAlways("ERROR: ForceVivanteSuperTiled flag set but GBM couldn't allocate the buffer using gbm_bo_create_with_modifiers2. Aborting ..."); // NOLINT
+        CRASH();
+    }
+#endif
+
     if (m_bo)
         m_modifier = gbm_bo_get_modifier(m_bo);
     else {
@@ -144,6 +175,14 @@ bool MemoryMappedGPUBuffer::isLinear() const
     ASSERT(m_bo);
     return gbm_bo_get_plane_count(m_bo) == 1 && (m_modifier == DRM_FORMAT_MOD_INVALID || m_modifier == DRM_FORMAT_MOD_LINEAR);
 }
+
+#if PLATFORM(WPE)
+bool MemoryMappedGPUBuffer::isVivanteSuperTiled() const
+{
+    ASSERT(m_bo);
+    return gbm_bo_get_plane_count(m_bo) == 1 && m_modifier == DRM_FORMAT_MOD_VIVANTE_SUPER_TILED;
+}
+#endif
 
 bool MemoryMappedGPUBuffer::createDMABufFromGBMBufferObject()
 {
@@ -232,7 +271,11 @@ bool MemoryMappedGPUBuffer::mapIfNeeded()
     if (isMapped())
         return true;
 
+#if PLATFORM(WPE)
+    ASSERT(isLinear() || isVivanteSuperTiled());
+#else
     ASSERT(isLinear());
+#endif
     m_mappedLength = primaryPlaneDmaBufStride() * m_size.height();
     m_mappedData = mmap(nullptr, m_mappedLength, PROT_READ | PROT_WRITE, MAP_SHARED, primaryPlaneDmaBufFD(), 0);
     if (m_mappedData == MAP_FAILED) {
@@ -284,16 +327,25 @@ UnixFileDescriptor MemoryMappedGPUBuffer::exportGBMBufferObjectAsDMABuf(unsigned
     return UnixFileDescriptor { fd, UnixFileDescriptor::Adopt };
 }
 
-void MemoryMappedGPUBuffer::updateContents(AccessScope& scope, const MemoryMappedGPUBuffer& srcBuffer, const IntRect& targetRect)
+void MemoryMappedGPUBuffer::updateContents(AccessScope& scope, const void* srcData, const IntRect& targetRect, unsigned bytesPerLine)
 {
     ASSERT_UNUSED(scope, &scope.buffer() == this);
     ASSERT(scope.mode() == AccessScope::Mode::Write);
-    ASSERT(srcBuffer.isLinear());
-    updateContents(scope, srcBuffer.m_mappedData, targetRect, srcBuffer.primaryPlaneDmaBufStride());
+    ASSERT(isMapped());
+
+    if (isLinear()) {
+        updateContentsInLinearFormat(scope, srcData, targetRect, bytesPerLine);
+        return;
+    }
+
+#if PLATFORM(WPE)
+    ASSERT(isVivanteSuperTiled());
+    updateContentsInVivanteSuperTiledFormat(scope, srcData, targetRect, bytesPerLine);
+#endif
 }
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
-void MemoryMappedGPUBuffer::updateContents(AccessScope& scope, const void* srcData, const IntRect& targetRect, unsigned bytesPerLine)
+void MemoryMappedGPUBuffer::updateContentsInLinearFormat(AccessScope& scope, const void* srcData, const IntRect& targetRect, unsigned bytesPerLine)
 {
     ASSERT_UNUSED(scope, &scope.buffer() == this);
     ASSERT(scope.mode() == AccessScope::Mode::Write);
@@ -320,11 +372,41 @@ void MemoryMappedGPUBuffer::updateContents(AccessScope& scope, const void* srcDa
 }
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 
+#if PLATFORM(WPE)
+WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
+void MemoryMappedGPUBuffer::updateContentsInVivanteSuperTiledFormat(AccessScope& scope, const void* srcData, const IntRect& targetRect, unsigned bytesPerLine)
+{
+    ASSERT_UNUSED(scope, &scope.buffer() == this);
+    ASSERT(scope.mode() == AccessScope::Mode::Write);
+    ASSERT(isMapped());
+    ASSERT(isVivanteSuperTiled());
+
+    const uint32_t* srcPixels = static_cast<const uint32_t*>(srcData);
+    const unsigned srcPitch = bytesPerLine / 4;
+
+    VivanteSuperTiledTexture texture(m_mappedData, primaryPlaneDmaBufStride());
+
+    // Write line by line, accounting for source pitch which may differ from target width.
+    unsigned dstX = targetRect.x();
+    unsigned dstY = targetRect.y();
+    unsigned width = targetRect.width();
+    unsigned height = targetRect.height();
+
+    for (unsigned y = 0; y < height; ++y)
+        texture.writeLine(dstX, dstY + y, width, srcPixels + y * srcPitch);
+}
+WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
+#endif
+
 std::span<uint32_t> MemoryMappedGPUBuffer::mappedDataSpan(AccessScope& scope) const
 {
     ASSERT_UNUSED(scope, &scope.buffer() == this);
     ASSERT(isMapped());
+#if PLATFORM(WPE)
+    ASSERT(isLinear() || isVivanteSuperTiled());
+#else
     ASSERT(isLinear());
+#endif
     WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
     return { static_cast<uint32_t*>(m_mappedData), primaryPlaneDmaBufStride() / 4 };
     WTF_ALLOW_UNSAFE_BUFFER_USAGE_END

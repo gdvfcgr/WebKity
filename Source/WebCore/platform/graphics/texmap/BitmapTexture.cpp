@@ -51,6 +51,10 @@ WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_BEGIN // GLib/Win port
 WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_END
 #endif
 
+#if USE(GBM) && PLATFORM(WPE)
+#include "VivanteSuperTiledTexture.h"
+#endif
+
 #if OS(DARWIN)
 #define GL_UNSIGNED_INT_8_8_8_8_REV 0x8367
 static const GLenum s_pixelDataType = GL_UNSIGNED_INT_8_8_8_8_REV;
@@ -89,8 +93,22 @@ BitmapTexture::BitmapTexture(const IntSize& size, OptionSet<Flags> flags)
 #if USE(GBM)
     if (m_flags.contains(Flags::BackedByDMABuf)) {
         OptionSet<MemoryMappedGPUBuffer::BufferFlag> bufferFlags;
-        if (flags.contains(Flags::ForceLinearBuffer))
+        if (flags.contains(Flags::ForceLinearBuffer)) {
+#if PLATFORM(WPE)
+            ASSERT(!flags.contains(Flags::ForceVivanteSuperTiledBuffer));
+#endif
             bufferFlags.add(MemoryMappedGPUBuffer::BufferFlag::ForceLinear);
+        }
+
+#if PLATFORM(WPE)
+        if (flags.contains(Flags::ForceVivanteSuperTiledBuffer)) {
+            ASSERT(!flags.contains(Flags::ForceLinearBuffer));
+            bufferFlags.add(MemoryMappedGPUBuffer::BufferFlag::ForceVivanteSuperTiled);
+
+            // Align size to super-tile boundaries (64x64 pixels) for tiled textures.
+            m_physicalSize = VivanteSuperTiledTexture::alignToSuperTileIntSize(m_size);
+        }
+#endif
 
         m_memoryMappedGPUBuffer = MemoryMappedGPUBuffer::create(m_physicalSize, bufferFlags);
 
@@ -229,6 +247,10 @@ void BitmapTexture::reset(const IntSize& size, OptionSet<Flags> flags)
         }
 
         // Recreate MemoryMappedGPUBuffer with new size.
+#if PLATFORM(WPE)
+        if (m_memoryMappedGPUBuffer->flags().contains(MemoryMappedGPUBuffer::BufferFlag::ForceVivanteSuperTiled))
+            m_physicalSize = VivanteSuperTiledTexture::alignToSuperTileIntSize(m_size);
+#endif
         m_memoryMappedGPUBuffer = MemoryMappedGPUBuffer::create(m_physicalSize, m_memoryMappedGPUBuffer->flags());
 
         if (allocateTextureFromMemoryMappedGPUBuffer()) {
