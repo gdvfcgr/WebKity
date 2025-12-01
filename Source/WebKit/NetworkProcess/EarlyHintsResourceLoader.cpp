@@ -127,7 +127,8 @@ void EarlyHintsResourceLoader::startPreconnectTask(const URL& baseURL, const Lin
         return;
 
     const auto& originalRequest = loader->originalRequest();
-    if (!contentSecurityPolicy.allowConnectToSource(url, ContentSecurityPolicy::RedirectResponseReceived::No, originalRequest.url()))
+    TextPosition sourcePosition(OrdinalNumber::beforeFirst(), OrdinalNumber());
+    if (!contentSecurityPolicy.allowConnectToSource(url, sourcePosition, ContentSecurityPolicy::RedirectResponseReceived::No, originalRequest.url()))
         return;
 
     CheckedPtr networkSession = loader->protectedConnectionToWebProcess()->networkSession();

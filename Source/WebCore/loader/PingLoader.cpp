@@ -139,7 +139,7 @@ void PingLoader::sendPing(LocalFrame& frame, URL&& sendPingURL, const URL& desti
 #endif
 
     Ref document = *frame.document();
-    if (!document->checkedContentSecurityPolicy()->allowConnectToSource(pingURL))
+    if (!document->checkedContentSecurityPolicy()->allowConnectToSource(pingURL, document->currentParserSourcePosition()))
         return;
     document->checkedContentSecurityPolicy()->upgradeInsecureRequestIfNeeded(request, ContentSecurityPolicy::InsecureRequestType::Load);
 

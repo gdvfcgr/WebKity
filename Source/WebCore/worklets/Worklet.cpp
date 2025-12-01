@@ -74,7 +74,7 @@ void Worklet::addModule(const String& moduleURLString, WorkletOptions&& options,
         return;
     }
 
-    if (!document->checkedContentSecurityPolicy()->allowScriptFromSource(moduleURL)) {
+    if (!document->checkedContentSecurityPolicy()->allowScriptFromSource(moduleURL, document->currentParserSourcePosition())) {
         promise.reject(Exception { ExceptionCode::SecurityError, "Not allowed by CSP"_s });
         return;
     }
