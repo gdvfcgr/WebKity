@@ -25,7 +25,8 @@
 
 #import "config.h"
 
-#if ENABLE(ASYNC_SCROLLING) && ENABLE(SCROLLING_THREAD)
+#if PLATFORM(MAC)
+
 #import "TiledCoreAnimationScrollingCoordinator.h"
 
 #import "WebPage.h"
@@ -58,4 +59,4 @@ void TiledCoreAnimationScrollingCoordinator::hasNodeWithAnimatedScrollChanged(bo
 
 } // namespace WebKit
 
-#endif // ENABLE(ASYNC_SCROLLING) && ENABLE(SCROLLING_THREAD)
+#endif // PLATFORM(MAC)
