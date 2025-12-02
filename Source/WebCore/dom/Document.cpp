@@ -370,6 +370,7 @@
 #include <wtf/Language.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/RuntimeApplicationChecks.h>
+#include <wtf/Scope.h>
 #include <wtf/SetForScope.h>
 #include <wtf/SystemTracing.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -3082,7 +3083,22 @@ static RenderElement* rootForSkippedLayout(RenderElement& rootCandidate)
 
 auto Document::updateLayout(OptionSet<LayoutOptions> layoutOptions, const Element* context) -> UpdateLayoutResult
 {
+    auto deferPostLayoutTasks = WTF::makeScopeExit([protectedThis = Ref { *this }, &layoutOptions] {
+        if (layoutOptions.contains(LayoutOptions::RunPostLayoutTasksSynchronously) && protectedThis->view())
+            protectedThis->protectedView()->flushAnyPendingPostLayoutTasks();
+    });
+
+    auto deferUpdateScrollAnchoringPositions = WTF::makeScopeExit([protectedThis = Ref { *this }, &layoutOptions] {
+        if (layoutOptions.contains(LayoutOptions::IgnorePendingStylesheets)) {
+            if (RefPtr frameView = protectedThis->view())
+                frameView->updateScrollAnchoringPositionForScrollableAreas();
+        }
+    });
+
     bool oldIgnore = m_ignorePendingStylesheets;
+    auto deferResetIgnore = WTF::makeScopeExit([&] {
+        m_ignorePendingStylesheets = oldIgnore;
+    });
 
     if (layoutOptions.contains(LayoutOptions::IgnorePendingStylesheets)) {
         if (!haveStylesheetsLoaded()) {
@@ -3103,6 +3119,18 @@ auto Document::updateLayout(OptionSet<LayoutOptions> layoutOptions, const Elemen
         return UpdateLayoutResult::NoChange;
     }
 
+    if (frameView && !needsStyleRecalc() && !frameView->layoutContext().needsLayout(layoutOptions)) {
+        const bool needsContentVisibilityLayout = layoutOptions.containsAny({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible, LayoutOptions::TreatRevealedWhenFoundAsVisible });
+
+        if (!needsContentVisibilityLayout) {
+            const bool needsCompositLayerUpdate = layoutOptions.contains(LayoutOptions::UpdateCompositingLayers) && frameView->layoutContext().updateCompositingLayersAfterLayoutIfNeeded();
+            if (needsCompositLayerUpdate)
+                return UpdateLayoutResult::ChangesDone;
+
+            return UpdateLayoutResult::NoChange;
+        }
+    }
+
     UpdateLayoutResult result = UpdateLayoutResult::NoChange;
 
     {
@@ -3120,7 +3148,6 @@ auto Document::updateLayout(OptionSet<LayoutOptions> layoutOptions, const Elemen
         StackStats::LayoutCheckPoint layoutCheckPoint;
 
         if (frameView && renderView()) {
-
             auto& layoutContext = frameView->layoutContext();
             auto runForcedLayoutOnSkippedContentIfNeeded = [&] {
                 if (!layoutOptions.containsAny({ LayoutOptions::TreatContentVisibilityHiddenAsVisible, LayoutOptions::TreatContentVisibilityAutoAsVisible, LayoutOptions::TreatRevealedWhenFoundAsVisible }))
@@ -3190,15 +3217,6 @@ auto Document::updateLayout(OptionSet<LayoutOptions> layoutOptions, const Elemen
         }
     }
 
-    if (layoutOptions.contains(LayoutOptions::RunPostLayoutTasksSynchronously) && view())
-        protectedView()->flushAnyPendingPostLayoutTasks();
-
-    if (layoutOptions.contains(LayoutOptions::IgnorePendingStylesheets)) {
-        if (RefPtr frameView = view())
-            frameView->updateScrollAnchoringPositionForScrollableAreas();
-    }
-
-    m_ignorePendingStylesheets = oldIgnore;
     return result;
 }
 
