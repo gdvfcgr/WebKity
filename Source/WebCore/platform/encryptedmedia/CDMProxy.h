@@ -34,6 +34,7 @@
 #include <WebCore/CDMInstanceSession.h>
 #include <WebCore/SharedBuffer.h>
 #include <wtf/BoxPtr.h>
+#include <wtf/CheckedPtr.h>
 #include <wtf/Condition.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
@@ -270,7 +271,7 @@ protected:
 
 private:
     mutable Lock m_instanceLock;
-    CDMInstanceProxy* m_instance WTF_GUARDED_BY_LOCK(m_instanceLock);
+    CheckedPtr<CDMInstanceProxy> m_instance WTF_GUARDED_BY_LOCK(m_instanceLock);
 
     mutable Lock m_keysLock;
     mutable Condition m_keysCondition;
@@ -306,15 +307,17 @@ class CDMInstanceProxy;
 class CDMInstanceSessionProxy : public CDMInstanceSession, public CanMakeWeakPtr<CDMInstanceSessionProxy, WeakPtrFactoryInitialization::Eager> {
 protected:
     CDMInstanceSessionProxy(CDMInstanceProxy&);
-    const WeakPtr<CDMInstanceProxy>& cdmInstanceProxy() const { return m_instance; }
+    const CheckedPtr<CDMInstanceProxy>& cdmInstanceProxy() const { return m_instance; }
 
 private:
-    WeakPtr<CDMInstanceProxy> m_instance;
+    CheckedPtr<CDMInstanceProxy> m_instance;
 };
 
 // Base class for common session management code and for communicating messages
 // from "real CDM" state changes to JS.
-class CDMInstanceProxy : public CDMInstance, public CanMakeWeakPtr<CDMInstanceProxy> {
+class CDMInstanceProxy : public CDMInstance, public CanMakeThreadSafeCheckedPtr<CDMInstanceProxy> {
+    WTF_MAKE_TZONE_ALLOCATED(CDMInstanceProxy);
+    WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(CDMInstanceProxy);
 public:
     explicit CDMInstanceProxy(const String& keySystem)
     {
