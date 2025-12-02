@@ -119,6 +119,12 @@ JSValue JSValue::toBigInt(JSGlobalObject* globalObject) const
         });
     }
 
+    if (primitive.isDouble())
+        RELEASE_AND_RETURN(scope, JSBigInt::createFrom(globalObject, primitive.asDouble()));
+
+    if (primitive.isInt32())
+        RELEASE_AND_RETURN(scope, JSBigInt::createFrom(globalObject, primitive.asInt32()));
+
     ASSERT(primitive.isUndefinedOrNull() || primitive.isNumber() || primitive.isSymbol());
     throwTypeError(globalObject, scope, "Invalid argument type in ToBigInt operation"_s);
     return jsUndefined();
