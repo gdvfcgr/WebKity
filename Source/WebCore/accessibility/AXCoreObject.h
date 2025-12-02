@@ -1724,7 +1724,7 @@ inline DidTimeout performFunctionOnMainThreadAndWaitWithTimeout(U&& lambda, Seco
     return completedInTime ? DidTimeout::No : DidTimeout::Yes;
 }
 
-template<typename T, typename U> inline T retrieveValueFromMainThread(U&& lambda)
+template<typename T, typename U> inline T retrieveValueFromMainThread(NOESCAPE U&& lambda)
 {
     std::optional<T> value;
     callOnMainThreadAndWait([&value, &lambda] {
