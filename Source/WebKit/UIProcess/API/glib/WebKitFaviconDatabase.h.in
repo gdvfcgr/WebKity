@@ -54,6 +54,8 @@ struct _WebKitFaviconDatabaseClass {
     void (*_webkit_reserved2) (void);
     void (*_webkit_reserved3) (void);
 };
+#else
+typedef struct _WebKitPageIcons WebKitPageIcons;
 #endif
 
 WEBKIT_DECLARE_FINAL_TYPE (WebKitFaviconDatabase, webkit_favicon_database, WEBKIT, FAVICON_DATABASE, GObject)
@@ -93,6 +95,21 @@ WEBKIT_API cairo_surface_t *
 webkit_favicon_database_get_favicon_finish (WebKitFaviconDatabase *database,
                                             GAsyncResult          *result,
                                             GError               **error);
+#endif
+
+#if ENABLE(2022_GLIB_API)
+WEBKIT_API void
+webkit_favicon_database_get_page_icons     (WebKitFaviconDatabase *database,
+                                            const gchar           *page_uri,
+                                            GCancellable          *cancellable,
+                                            GAsyncReadyCallback    callback,
+                                            gpointer               user_data);
+
+WEBKIT_API WebKitPageIcons *
+webkit_favicon_database_get_page_icons_finish
+                                           (WebKitFaviconDatabase  *database,
+                                            GAsyncResult           *result,
+                                            GError                **error);
 #endif
 #endif
 

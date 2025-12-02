@@ -99,6 +99,10 @@ WEBKIT_DECLARE_DERIVABLE_TYPE (WebKitWebView, webkit_web_view, WEBKIT, WEB_VIEW,
 
 typedef struct _WebKitPrintOperation WebKitPrintOperation;
 
+#if ENABLE(2022_GLIB_API)
+typedef struct _WebKitPageIcons WebKitPageIcons;
+#endif
+
 /**
  * WebKitPolicyDecisionType:
  * @WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION: This type of policy decision
@@ -931,6 +935,11 @@ webkit_web_view_is_immersive_mode_enabled            (WebKitWebView             
 
 WEBKIT_API void
 webkit_web_view_leave_immersive_mode                 (WebKitWebView             *web_view);
+
+#if ENABLE(2022_GLIB_API)
+WEBKIT_API WebKitPageIcons *
+webkit_web_view_get_page_icons                       (WebKitWebView             *web_view);
+#endif
 
 #if USE(GI_FINISH_FUNC_ANNOTATION)
 /**

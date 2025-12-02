@@ -21,6 +21,8 @@
 #include "WebKitIconLoadingClient.h"
 
 #include "APIIconLoadingClient.h"
+#include "PageLoadState.h"
+#include "WebKitFaviconDatabasePrivate.h"
 #include "WebKitWebViewPrivate.h"
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/glib/GWeakPtr.h>
@@ -36,6 +38,43 @@ public:
     }
 
 private:
+#if 1
+    void getLoadDecisionForIcons(const HashMap<WebKit::CallbackID, WebCore::LinkIcon>& icons, CompletionHandler<void(HashSet<WebKit::CallbackID>&&)>&& completionHandler) override
+    {
+        m_pendingIcons.clear();
+        webkitWebViewGetLoadDecisionForIcons(m_webView, icons, [this, weakWebView = GWeakPtr { m_webView }, completionHandler = WTFMove(completionHandler)](HashSet<CallbackID>&& loadIdentifiers) mutable {
+            if (!weakWebView) {
+                WTF_ALWAYS_LOG("WKILC: weakWebView disappeared!");
+                return;
+            }
+
+            if (loadIdentifiers.isEmpty())
+                finishedLoadingIcons();
+            else
+                m_pendingIcons = loadIdentifiers;
+
+            completionHandler(WTFMove(loadIdentifiers));
+        });
+    }
+
+    void iconLoaded(const WebKit::CallbackID& loadIdentifier, const WebCore::LinkIcon& icon, API::Data* iconData) override
+    {
+        WTF_ALWAYS_LOG("WKILC::iconLoaded: url=" << icon.url);
+        webkitWebViewSetIcon(m_webView, icon, *iconData);
+
+        m_pendingIcons.remove(loadIdentifier);
+        if (m_pendingIcons.isEmpty())
+            finishedLoadingIcons();
+    }
+
+    void finishedLoadingIcons()
+    {
+        WTF_ALWAYS_LOG("WKILC::finishedLoadingIcons!");
+        webkitWebViewUpdatePageIcons(m_webView);
+    }
+
+    HashSet<CallbackID> m_pendingIcons;
+#else
     void getLoadDecisionForIcon(const WebCore::LinkIcon& icon, CompletionHandler<void(CompletionHandler<void(API::Data*)>&&)>&& completionHandler) override
     {
         // WebCore can send non HTTP icons.
@@ -58,6 +97,7 @@ private:
             });
         });
     }
+#endif
 
     WebKitWebView* m_webView;
 };
