@@ -188,7 +188,12 @@ void ServiceWorkerContainer::addRegistration(Variant<RefPtr<TrustedScriptURL>, S
 
     RefPtr document = dynamicDowncast<Document>(context);
     CheckedPtr contentSecurityPolicy = document ? document->contentSecurityPolicy() : nullptr;
-    if (contentSecurityPolicy && !contentSecurityPolicy->allowWorkerFromSource(jobData.scriptURL)) {
+
+    std::optional<TextPosition> sourcePosition;
+    if (document)
+        sourcePosition = document->currentParserSourcePosition();
+
+    if (contentSecurityPolicy && !contentSecurityPolicy->allowWorkerFromSource(jobData.scriptURL, WTFMove(sourcePosition))) {
         promise->reject(Exception { ExceptionCode::SecurityError });
         return;
     }
