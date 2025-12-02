@@ -41,7 +41,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(InspectorAgent);
 
 InspectorAgent::InspectorAgent(AgentContext& context)
     : InspectorAgentBase("Inspector"_s)
-    , m_environment(context.environment)
+    , m_environment(context.environment.ptr())
     , m_frontendDispatcher(makeUniqueRef<InspectorFrontendDispatcher>(context.frontendRouter))
     , m_backendDispatcher(InspectorBackendDispatcher::create(context.backendDispatcher, this))
 {
@@ -84,7 +84,8 @@ Protocol::ErrorStringOr<void> InspectorAgent::disable()
 
 Protocol::ErrorStringOr<void> InspectorAgent::initialized()
 {
-    m_environment.frontendInitialized();
+    if (CheckedPtr environment = m_environment.get())
+        environment->frontendInitialized();
 
     return { };
 }

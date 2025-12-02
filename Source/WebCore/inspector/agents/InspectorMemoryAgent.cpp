@@ -90,6 +90,10 @@ Inspector::Protocol::ErrorStringOr<void> InspectorMemoryAgent::disable()
 
 Inspector::Protocol::ErrorStringOr<void> InspectorMemoryAgent::startTracking()
 {
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return makeUnexpected("No environment"_s);
+
     if (m_tracking)
         return { };
 
@@ -99,13 +103,17 @@ Inspector::Protocol::ErrorStringOr<void> InspectorMemoryAgent::startTracking()
 
     m_tracking = true;
 
-    m_frontendDispatcher->trackingStart(m_environment.executionStopwatch().elapsedTime().seconds());
+        m_frontendDispatcher->trackingStart(environment->executionStopwatch().elapsedTime().seconds());
 
     return { };
 }
 
 Inspector::Protocol::ErrorStringOr<void> InspectorMemoryAgent::stopTracking()
 {
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return makeUnexpected("No environment"_s);
+
     if (!m_tracking)
         return { };
 
@@ -113,19 +121,27 @@ Inspector::Protocol::ErrorStringOr<void> InspectorMemoryAgent::stopTracking()
 
     m_tracking = false;
 
-    m_frontendDispatcher->trackingComplete(m_environment.executionStopwatch().elapsedTime().seconds());
+    m_frontendDispatcher->trackingComplete(environment->executionStopwatch().elapsedTime().seconds());
 
     return { };
 }
 
 void InspectorMemoryAgent::didHandleMemoryPressure(Critical critical)
 {
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return;
+
     MemoryFrontendDispatcher::Severity severity = critical == Critical::Yes ? MemoryFrontendDispatcher::Severity::Critical : MemoryFrontendDispatcher::Severity::NonCritical;
-    m_frontendDispatcher->memoryPressure(m_environment.executionStopwatch().elapsedTime().seconds(), Inspector::Protocol::Helpers::getEnumConstantValue(severity));
+    m_frontendDispatcher->memoryPressure(environment->executionStopwatch().elapsedTime().seconds(), Inspector::Protocol::Helpers::getEnumConstantValue(severity));
 }
 
 void InspectorMemoryAgent::collectSample(const ResourceUsageData& data)
 {
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return;
+
     auto javascriptCategory = Inspector::Protocol::Memory::CategoryData::create()
         .setType(Inspector::Protocol::Memory::CategoryData::Type::JavaScript)
         .setSize(data.categories[MemoryCategory::GCHeap].totalSize() + data.categories[MemoryCategory::GCOwned].totalSize())
@@ -165,7 +181,7 @@ void InspectorMemoryAgent::collectSample(const ResourceUsageData& data)
     categories->addItem(WTFMove(otherCategory));
 
     auto event = Inspector::Protocol::Memory::Event::create()
-        .setTimestamp(m_environment.executionStopwatch().elapsedTimeSince(data.timestamp).seconds())
+        .setTimestamp(environment->executionStopwatch().elapsedTimeSince(data.timestamp).seconds())
         .setCategories(WTFMove(categories))
         .release();
 

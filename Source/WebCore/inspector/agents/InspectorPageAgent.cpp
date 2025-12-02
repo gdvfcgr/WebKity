@@ -127,13 +127,17 @@ void InspectorPageAgent::willDestroyFrontendAndBackend(Inspector::DisconnectReas
 
 Inspector::Protocol::ErrorStringOr<void> InspectorPageAgent::enable()
 {
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return makeUnexpected("No environment"_s);
+
     Ref agents = m_instrumentingAgents.get();
     if (agents->enabledPageAgent() == this)
         return makeUnexpected("Page domain already enabled"_s);
 
     agents->setEnabledPageAgent(this);
 
-    auto& stopwatch = m_environment.executionStopwatch();
+    auto& stopwatch = environment->executionStopwatch();
     stopwatch.reset();
     stopwatch.start();
 
@@ -178,7 +182,8 @@ Inspector::Protocol::ErrorStringOr<void> InspectorPageAgent::disable()
 
 double InspectorPageAgent::timestamp()
 {
-    return m_environment.executionStopwatch().elapsedTime().seconds();
+    CheckedPtr environment = m_environment.get();
+    return environment ? environment->executionStopwatch().elapsedTime().seconds() : 0;
 }
 
 Inspector::Protocol::ErrorStringOr<void> InspectorPageAgent::reload(std::optional<bool>&& ignoreCache, std::optional<bool>&& revalidateAllResources)
