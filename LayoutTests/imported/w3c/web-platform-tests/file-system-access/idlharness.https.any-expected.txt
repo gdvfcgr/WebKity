@@ -1,6 +1,8 @@
 
 PASS idl_test setup
-PASS idl_test validation
+FAIL idl_test validation Validation error at line 45 in fs:
+  async iterable<USVString,
+  ^ `async iterable` is now changed to `async_iterable`.
 PASS Partial interface FileSystemHandle: original interface defined
 PASS Partial interface FileSystemHandle: valid exposure set
 PASS Partial interface FileSystemHandle: member names are unique
