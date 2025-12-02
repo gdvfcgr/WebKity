@@ -1,0 +1,4 @@
+PASS internals.hasGrammarMarker(15, 2) became true
+This is a test of system.
+
+
