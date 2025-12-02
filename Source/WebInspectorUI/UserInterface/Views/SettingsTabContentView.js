@@ -300,6 +300,13 @@ WI.SettingsTabContentView = class SettingsTabContentView extends WI.TabContentVi
             elementsSettingsView.addSeparator();
         }
 
+        if (InspectorBackend.hasDomain("LayerTree")) {
+            let layersGroup = elementsSettingsView.addGroup(WI.UIString("Layers:"));
+            layersGroup.addSetting(WI.settings.layers3DShowLayerContents, WI.UIString("Show layer contents"));
+
+            elementsSettingsView.addSeparator();
+        }
+
         elementsSettingsView.addSetting(WI.UIString("Details Sidebars:", "Details Sidebars: @ Settings Elements Pane", "Category label for detail sidebar settings."), WI.settings.enableElementsTabIndependentStylesDetailsSidebarPanel, WI.UIString("Show independent Styles sidebar", "Show independent Styles sidebar @ Settings Elements Pane", "Settings tab checkbox label for whether the independent styles sidebar should be shown"));
         elementsSettingsView.addSeparator();
 
@@ -428,6 +435,13 @@ WI.SettingsTabContentView = class SettingsTabContentView extends WI.TabContentVi
             experimentalSettingsView.addSeparator();
         }
 
+        if (InspectorBackend.hasCommand("LayerTree.requestContent")) {
+            let layersGroup = experimentalSettingsView.addGroup(WI.UIString("Layers:"));
+            layersGroup.addSetting(WI.settings.experimentalLayers3DShowLayerContents, WI.UIString("Show layer contents"));
+
+            experimentalSettingsView.addSeparator();
+        }
+
         let hasNetworkEmulatedCondition = InspectorBackend.hasCommand("Network.setEmulatedConditions");
         if (hasNetworkEmulatedCondition) {
             let networkGroup = experimentalSettingsView.addGroup(WI.UIString("Network:"));
@@ -475,6 +489,9 @@ WI.SettingsTabContentView = class SettingsTabContentView extends WI.TabContentVi
             listenForChange(WI.settings.experimentalEnableStylesJumpToVariableDeclaration);
             listenForChange(WI.settings.experimentalCSSSortPropertyNameAutocompletionByUsage);
         }
+
+        if (InspectorBackend.hasCommand("LayerTree.requestContent"))
+            listenForChange(WI.settings.experimentalLayers3DShowLayerContents);
 
         if (hasNetworkEmulatedCondition)
             listenForChange(WI.settings.experimentalEnableNetworkEmulatedCondition);
