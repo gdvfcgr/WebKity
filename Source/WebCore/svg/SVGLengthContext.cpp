@@ -434,8 +434,18 @@ std::optional<FloatSize> SVGLengthContext::computeViewportSize() const
 
     // Take size from nearest viewport element.
     RefPtr svg = dynamicDowncast<SVGSVGElement>(m_context->viewportElement());
-    if (!svg)
-        return std::nullopt;
+    // If viewportElement() returns nullptr (e.g., for elements inside non-instanced
+    // <symbol> elements), walk up the ancestor tree to find the nearest <svg> element.
+    if (!svg) {
+        for (RefPtr ancestor = m_context->parentElement(); ancestor; ancestor = ancestor->parentElement()) {
+            if (auto* ancestorSVG = dynamicDowncast<SVGSVGElement>(ancestor.get())) {
+                svg = ancestorSVG;
+                break;
+            }
+        }
+        if (!svg)
+            return std::nullopt;
+    }
 
     auto viewportSize = svg->currentViewBoxRect().size();
     if (viewportSize.isEmpty())
