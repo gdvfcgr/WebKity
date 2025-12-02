@@ -32,19 +32,12 @@
 #include <wtf/Forward.h>
 #include <wtf/HashMap.h>
 #include <wtf/HashSet.h>
+#include <wtf/Lock.h>
 #include <wtf/Vector.h>
 #include <wtf/text/WTFString.h>
 
 namespace JSC {
-
-class CallFrame;
-class JSWebAssemblyInstance;
-class JSWebAssemblyModule;
-
 namespace Wasm {
-
-class IPIntCallee;
-class ModuleManager;
 
 class BreakpointManager {
     WTF_MAKE_TZONE_ALLOCATED(BreakpointManager);
@@ -53,7 +46,8 @@ public:
     JS_EXPORT_PRIVATE BreakpointManager() = default;
     JS_EXPORT_PRIVATE ~BreakpointManager();
 
-    bool hasBreakpoints() { return !m_breakpoints.isEmpty(); };
+    JS_EXPORT_PRIVATE bool hasBreakpoints();
+    JS_EXPORT_PRIVATE bool hasOneTimeBreakpoints();
 
     JS_EXPORT_PRIVATE Breakpoint* findBreakpoint(VirtualAddress);
     JS_EXPORT_PRIVATE void setBreakpoint(VirtualAddress, Breakpoint&&);
@@ -62,8 +56,11 @@ public:
     JS_EXPORT_PRIVATE void clearAllBreakpoints();
 
 private:
-    UncheckedKeyHashMap<VirtualAddress, Breakpoint> m_breakpoints;
-    UncheckedKeyHashSet<VirtualAddress> m_oneTimeBreakpoints;
+    bool removeBreakpointImpl(VirtualAddress) WTF_REQUIRES_LOCK(m_lock);
+
+    mutable Lock m_lock;
+    UncheckedKeyHashMap<VirtualAddress, Breakpoint> m_breakpoints WTF_GUARDED_BY_LOCK(m_lock);
+    UncheckedKeyHashSet<VirtualAddress> m_oneTimeBreakpoints WTF_GUARDED_BY_LOCK(m_lock);
 };
 
 } // namespace Wasm
