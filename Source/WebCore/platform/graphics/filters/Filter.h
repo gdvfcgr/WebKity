@@ -35,6 +35,13 @@ class FilterEffect;
 class FilterImage;
 class FilterResults;
 
+struct FilterInputs {
+    FloatRect referenceBox;
+    FloatRect filterRegion;
+    FloatSize scale;
+    OptionSet<FilterRenderingMode> renderingModes;
+};
+
 class Filter : public FilterFunction {
     using FilterFunction::apply;
     using FilterFunction::createFilterStyles;

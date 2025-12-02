@@ -48,68 +48,68 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(CSSFilterRenderer);
 
-RefPtr<CSSFilterRenderer> CSSFilterRenderer::createGeneric(RenderElement& renderer, const auto& filter, OptionSet<FilterRenderingMode> preferredFilterRenderingModes, const FloatSize& filterScale, const FloatRect& targetBoundingBox, const GraphicsContext& destinationContext)
+RefPtr<CSSFilterRenderer> CSSFilterRenderer::createGeneric(RenderElement& renderer, const auto& filter, const FilterInputs& inputs, const GraphicsContext& destinationContext)
 {
     bool hasFilterThatMovesPixels = filter.hasFilterThatMovesPixels();
     bool hasFilterThatShouldBeRestrictedBySecurityOrigin = filter.hasFilterThatShouldBeRestrictedBySecurityOrigin();
 
-    auto filterRenderer = adoptRef(*new CSSFilterRenderer(filterScale, hasFilterThatMovesPixels, hasFilterThatShouldBeRestrictedBySecurityOrigin));
+    auto filterRenderer = adoptRef(*new CSSFilterRenderer(inputs, hasFilterThatMovesPixels, hasFilterThatShouldBeRestrictedBySecurityOrigin));
 
-    if (!filterRenderer->buildFilterFunctions(renderer, filter, preferredFilterRenderingModes, targetBoundingBox, destinationContext)) {
+    if (!filterRenderer->buildFilterFunctions(renderer, filter, inputs, destinationContext)) {
         LOG_WITH_STREAM(Filters, stream << "CSSFilterRenderer::create: failed to build filters " << filter);
         return nullptr;
     }
 
-    filterRenderer->setFilterRenderingModes(preferredFilterRenderingModes);
+    filterRenderer->setFilterRenderingModes(inputs.renderingModes);
 
     LOG_WITH_STREAM(Filters, stream << "CSSFilterRenderer::create built filter " << filterRenderer.get() << " for " << filter << " supported rendering mode(s) " << filterRenderer->filterRenderingModes());
 
     return filterRenderer;
 }
 
-
-RefPtr<CSSFilterRenderer> CSSFilterRenderer::create(RenderElement& renderer, const Style::Filter& filter, OptionSet<FilterRenderingMode> preferredFilterRenderingModes, const FloatSize& filterScale, const FloatRect& targetBoundingBox, const GraphicsContext& destinationContext)
+RefPtr<CSSFilterRenderer> CSSFilterRenderer::create(RenderElement& renderer, const Style::Filter& filter, const FilterInputs& inputs, const GraphicsContext& destinationContext)
 {
-    return createGeneric(renderer, filter, preferredFilterRenderingModes, filterScale, targetBoundingBox, destinationContext);
+    return createGeneric(renderer, filter, inputs, destinationContext);
 }
 
-RefPtr<CSSFilterRenderer> CSSFilterRenderer::create(RenderElement& renderer, const FilterOperations& operations, OptionSet<FilterRenderingMode> preferredFilterRenderingModes, const FloatSize& filterScale, const FloatRect& targetBoundingBox, const GraphicsContext& destinationContext)
+RefPtr<CSSFilterRenderer> CSSFilterRenderer::create(RenderElement& renderer, const FilterOperations& operations, const FilterInputs& inputs, const GraphicsContext& destinationContext)
 {
-    return createGeneric(renderer, operations, preferredFilterRenderingModes, filterScale, targetBoundingBox, destinationContext);
+    return createGeneric(renderer, operations, inputs, destinationContext);
 }
 
-Ref<CSSFilterRenderer> CSSFilterRenderer::create(Vector<Ref<FilterFunction>>&& functions)
+Ref<CSSFilterRenderer> CSSFilterRenderer::create(Vector<Ref<FilterFunction>>&& functions, const FilterInputs& inputs)
 {
-    return adoptRef(*new CSSFilterRenderer(WTFMove(functions)));
-}
-
-Ref<CSSFilterRenderer> CSSFilterRenderer::create(Vector<Ref<FilterFunction>>&& functions, OptionSet<FilterRenderingMode> filterRenderingModes, const FloatSize& filterScale, const FloatRect& filterRegion)
-{
-    Ref filter = adoptRef(*new CSSFilterRenderer(WTFMove(functions), filterScale, filterRegion));
+    Ref filter = adoptRef(*new CSSFilterRenderer(WTFMove(functions), inputs));
     // Setting filter rendering modes cannot be moved to the constructor because it ends up
     // calling supportedFilterRenderingModes() which is a virtual function.
-    filter->setFilterRenderingModes(filterRenderingModes);
+    filter->setFilterRenderingModes(inputs.renderingModes);
     return filter;
 }
 
-CSSFilterRenderer::CSSFilterRenderer(const FloatSize& filterScale, bool hasFilterThatMovesPixels, bool hasFilterThatShouldBeRestrictedBySecurityOrigin)
-    : Filter(Filter::Type::CSSFilterRenderer, filterScale)
+CSSFilterRenderer::CSSFilterRenderer(const FilterInputs& inputs, bool hasFilterThatMovesPixels, bool hasFilterThatShouldBeRestrictedBySecurityOrigin)
+    : Filter(Filter::Type::CSSFilterRenderer, inputs.scale, inputs.filterRegion)
     , m_hasFilterThatMovesPixels(hasFilterThatMovesPixels)
     , m_hasFilterThatShouldBeRestrictedBySecurityOrigin(hasFilterThatShouldBeRestrictedBySecurityOrigin)
+    , m_targetBoundingBox(inputs.referenceBox)
 {
 }
 
-CSSFilterRenderer::CSSFilterRenderer(Vector<Ref<FilterFunction>>&& functions)
-    : Filter(Type::CSSFilterRenderer)
+CSSFilterRenderer::CSSFilterRenderer(Vector<Ref<FilterFunction>>&& functions, const FilterInputs& inputs)
+    : Filter(Type::CSSFilterRenderer, inputs.scale, inputs.filterRegion)
     , m_functions(WTFMove(functions))
-{
-}
-
-CSSFilterRenderer::CSSFilterRenderer(Vector<Ref<FilterFunction>>&& functions, const FloatSize& filterScale, const FloatRect& filterRegion)
-    : Filter(Type::CSSFilterRenderer, filterScale, filterRegion)
-    , m_functions(WTFMove(functions))
+    , m_targetBoundingBox(inputs.referenceBox)
 {
     clampFilterRegionIfNeeded();
+}
+
+FilterInputs CSSFilterRenderer::inputs() const
+{
+    return {
+        .referenceBox = m_targetBoundingBox,
+        .filterRegion = filterRegion(),
+        .scale = filterScale(),
+        .renderingModes = filterRenderingModes(),
+    };
 }
 
 static RefPtr<FilterEffect> createBlurEffect(const BlurFilterOperation& blurOperation)
@@ -229,7 +229,7 @@ static IntOutsets calculateReferenceFilterOutsets(const Style::ReferenceFilterOp
     return SVGFilterRenderer::calculateOutsets(*filterElement, targetBoundingBox);
 }
 
-static RefPtr<SVGFilterRenderer> createReferenceFilter(CSSFilterRenderer& filter, const Style::ReferenceFilterOperation& filterOperation, RenderElement& renderer, OptionSet<FilterRenderingMode> preferredFilterRenderingModes, const FloatRect& targetBoundingBox, const GraphicsContext& destinationContext)
+static RefPtr<SVGFilterRenderer> createReferenceFilter(CSSFilterRenderer& filter, const Style::ReferenceFilterOperation& filterOperation, RenderElement& renderer, const FilterInputs& inputs, const GraphicsContext& destinationContext)
 {
     RefPtr filterElement = referenceFilterElement(filterOperation, renderer);
     if (!filterElement)
@@ -237,14 +237,19 @@ static RefPtr<SVGFilterRenderer> createReferenceFilter(CSSFilterRenderer& filter
 
     RefPtr contextElement = dynamicDowncast<SVGElement>(renderer.element());
 
-    auto filterRegion = SVGLengthContext::resolveRectangle(contextElement.get(), *filterElement, filterElement->filterUnits(), targetBoundingBox);
+    auto filterRegion = SVGLengthContext::resolveRectangle(contextElement.get(), *filterElement, filterElement->filterUnits(), inputs.referenceBox);
     if (filterRegion.isEmpty())
         return nullptr;
 
-    return SVGFilterRenderer::create(contextElement.get(), *filterElement, preferredFilterRenderingModes, filter.filterScale(), filterRegion, targetBoundingBox, destinationContext);
+    return SVGFilterRenderer::create(contextElement.get(), *filterElement, {
+            .referenceBox = inputs.referenceBox,
+            .filterRegion = filterRegion,
+            .scale = filter.filterScale(),
+            .renderingModes = inputs.renderingModes
+        }, destinationContext);
 }
 
-RefPtr<FilterFunction> CSSFilterRenderer::buildFilterFunction(RenderElement& renderer, const FilterOperation& operation, OptionSet<FilterRenderingMode> preferredFilterRenderingModes, const FloatRect& targetBoundingBox, const GraphicsContext& destinationContext)
+RefPtr<FilterFunction> CSSFilterRenderer::buildFilterFunction(RenderElement& renderer, const FilterOperation& operation, const FilterInputs& inputs, const GraphicsContext& destinationContext)
 {
     switch (operation.type()) {
     case FilterOperation::Type::AppleInvertLightness:
@@ -285,7 +290,7 @@ RefPtr<FilterFunction> CSSFilterRenderer::buildFilterFunction(RenderElement& ren
         return createSepiaEffect(downcast<BasicColorMatrixFilterOperation>(operation));
 
     case FilterOperation::Type::Reference:
-        return createReferenceFilter(*this, uncheckedDowncast<Style::ReferenceFilterOperation>(operation), renderer, preferredFilterRenderingModes, targetBoundingBox, destinationContext);
+        return createReferenceFilter(*this, uncheckedDowncast<Style::ReferenceFilterOperation>(operation), renderer, inputs, destinationContext);
 
     default:
         break;
@@ -294,10 +299,10 @@ RefPtr<FilterFunction> CSSFilterRenderer::buildFilterFunction(RenderElement& ren
     return nullptr;
 }
 
-bool CSSFilterRenderer::buildFilterFunctions(RenderElement& renderer, const auto& filter, OptionSet<FilterRenderingMode> preferredFilterRenderingModes, const FloatRect& targetBoundingBox, const GraphicsContext& destinationContext)
+bool CSSFilterRenderer::buildFilterFunctions(RenderElement& renderer, const auto& filter, const FilterInputs& inputs, const GraphicsContext& destinationContext)
 {
     for (auto& value : filter) {
-        auto function = buildFilterFunction(renderer, value.get(), preferredFilterRenderingModes, targetBoundingBox, destinationContext);
+        auto function = buildFilterFunction(renderer, value.get(), inputs, destinationContext);
         if (!function)
             continue;
 
