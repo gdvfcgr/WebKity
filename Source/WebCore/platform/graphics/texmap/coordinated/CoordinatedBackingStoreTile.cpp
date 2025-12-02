@@ -73,6 +73,11 @@ void CoordinatedBackingStoreTile::processPendingUpdates(TextureMapper& textureMa
         if (SkiaPaintingEngine::shouldUseLinearTileTextures()) {
             flags.add(BitmapTexture::Flags::BackedByDMABuf);
             flags.add(BitmapTexture::Flags::ForceLinearBuffer);
+#if PLATFORM(WPE)
+        } else if (SkiaPaintingEngine::shouldUseVivanteSuperTiledTileTextures()) {
+            flags.add(BitmapTexture::Flags::BackedByDMABuf);
+            flags.add(BitmapTexture::Flags::ForceVivanteSuperTiledBuffer);
+#endif
         }
 #endif
 
