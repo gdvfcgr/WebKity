@@ -75,7 +75,10 @@ public:
         LessThan,
         Equal,
         NotEqual,
-        GreaterThan
+        GreaterThan,
+        // m_left > offset, but this fact relies on inferences about m_right
+        // We need to prune this relationship if m_right gets pruned.
+        ConditionallyGreaterThanConstant,
     };
 
     // Some relationships provide more information than others. When a relationship provides more
@@ -87,6 +90,7 @@ public:
             return 0;
         case LessThan:
         case GreaterThan:
+        case ConditionallyGreaterThanConstant:
             return 1;
         case NotEqual:
             return 2;
@@ -109,6 +113,8 @@ public:
             return NotEqual;
         case GreaterThan:
             return LessThan;
+        case ConditionallyGreaterThanConstant:
+            RELEASE_ASSERT_NOT_REACHED();
         }
         RELEASE_ASSERT_NOT_REACHED();
         return kind;
@@ -132,12 +138,19 @@ public:
         RELEASE_ASSERT(m_left);
         RELEASE_ASSERT(m_right);
         RELEASE_ASSERT(m_left != m_right);
+        RELEASE_ASSERT(m_kind != ConditionallyGreaterThanConstant || (!m_left->isConstant() && !m_right->isConstant()));
     }
     
     static Relationship safeCreate(NodeFlowProjection left, NodeFlowProjection right, Kind kind, int offset = 0)
     {
         if (!left.isStillValid() || !right.isStillValid() || left == right)
             return Relationship();
+        if (kind == ConditionallyGreaterThanConstant) {
+            if (left->isConstant())
+                return Relationship();
+            if (right->isConstant())
+                return Relationship(left, right, GreaterThan, 0);
+        }
         return Relationship(left, right, kind, offset);
     }
 
@@ -152,7 +165,7 @@ public:
     
     Relationship flipped() const
     {
-        if (!*this)
+        if (!*this || m_kind == ConditionallyGreaterThanConstant)
             return Relationship();
         
         // This should return Relationship() if -m_offset overflows. For example:
@@ -201,12 +214,14 @@ public:
             if (sumOverflows<int>(m_offset, 1))
                 return Relationship();
             return Relationship(m_left, m_right, LessThan, m_offset + 1);
+        case ConditionallyGreaterThanConstant:
+            return Relationship();
         }
         
         RELEASE_ASSERT_NOT_REACHED();
     }
     
-    bool isCanonical() const { return m_left < m_right; }
+    bool isCanonical() const { return m_left < m_right || m_kind == ConditionallyGreaterThanConstant; }
     
     Relationship canonical() const
     {
@@ -382,7 +397,7 @@ public:
         }
         
         ASSERT(sameNodesAs(other));
-        
+
         // This does some interesting permutations to reduce the amount of duplicate code. For
         // example:
         //
@@ -399,6 +414,16 @@ public:
         Relationship a = *this;
         Relationship b = other;
         bool needFlip = false;
+
+        if (a.m_kind == ConditionallyGreaterThanConstant || b.m_kind == ConditionallyGreaterThanConstant) {
+            if (a.m_kind != ConditionallyGreaterThanConstant || b.m_kind != ConditionallyGreaterThanConstant) {
+                // We cannot combine these.
+                functor(a);
+                functor(b);
+                return;
+            }
+            functor(a.mergeImpl(b));
+        }
         
         // Get rid of GreaterThan.
         if (a.m_kind == GreaterThan || b.m_kind == GreaterThan) {
@@ -579,6 +604,7 @@ public:
             return *this;
             
         case NotEqual:
+        case ConditionallyGreaterThanConstant:
             RELEASE_ASSERT_NOT_REACHED();
             return Relationship();
         }
@@ -635,6 +661,11 @@ public:
             return;
         }
         
+        if (m_kind == ConditionallyGreaterThanConstant) {
+            out.print("{ ", m_right, " } |- ", m_left, " > ", m_offset);
+            return;
+        }
+
         out.print(m_left);
         switch (m_kind) {
         case LessThan:
@@ -648,6 +679,8 @@ public:
             break;
         case GreaterThan:
             out.print(">");
+            break;
+        case ConditionallyGreaterThanConstant:
             break;
         }
         out.print(m_right);
@@ -756,7 +789,13 @@ private:
 
             return Relationship();
         }
-        
+
+        if (m_kind == ConditionallyGreaterThanConstant) {
+            ASSERT(other.m_kind == ConditionallyGreaterThanConstant);
+            int bestOffset = std::max(m_offset, other.m_offset);
+            return Relationship(m_left, m_right, ConditionallyGreaterThanConstant, bestOffset);
+        }
+
         // The only thing left is Equal, since we would have gotten rid of the GreaterThan's.
         RELEASE_ASSERT(m_kind == Equal);
         
@@ -808,6 +847,7 @@ private:
         // Only deal with constant right.
         if (!m_right->isInt32Constant() || !other.m_right->isInt32Constant())
             return;
+        ASSERT(m_kind != ConditionallyGreaterThanConstant);
 
         // What follows is a fairly conservative merge. We could tune this phase to come up with
         // all possible inequalities between variables and constants, but we focus mainly on cheap
@@ -929,7 +969,12 @@ private:
                 
                 functor(other);
                 return;
-            } }
+            }
+
+            case ConditionallyGreaterThanConstant:
+                RELEASE_ASSERT_NOT_REACHED();
+                return;
+            }
 
             RELEASE_ASSERT_NOT_REACHED();
             return;
@@ -958,8 +1003,13 @@ private:
             case NotEqual: {
                 // We have a claim that @x < @c || @x != @d. This isn't interesting.
                 return;
-            } }
-            
+            }
+
+            case ConditionallyGreaterThanConstant:
+                RELEASE_ASSERT_NOT_REACHED();
+                return;
+            }
+
             RELEASE_ASSERT_NOT_REACHED();
             return;
         }
@@ -986,7 +1036,12 @@ private:
             case NotEqual: {
                 // Not interesting, see above.
                 return;
-            } }
+            }
+
+            case ConditionallyGreaterThanConstant:
+                RELEASE_ASSERT_NOT_REACHED();
+                return;
+            }
 
             RELEASE_ASSERT_NOT_REACHED();
             return;
@@ -996,7 +1051,12 @@ private:
             if (other.m_kind == Equal)
                 other.mergeConstantsImpl(*this, functor);
             return;
-        } }
+        }
+
+        case ConditionallyGreaterThanConstant:
+            RELEASE_ASSERT_NOT_REACHED();
+            return;
+        }
 
         RELEASE_ASSERT_NOT_REACHED();
     }
@@ -1043,7 +1103,7 @@ public:
     // otherwise it might break the inductive reasoning around phis/upsilons.
     // For example, if lhs > 0 => node(lhs) > 0, you can't add that relationship. Pruning
     // relationships involving lhs won't prune this new relationship.
-    bool provablyGreaterThan(Node* lhs, Node* rhs, int32_t minOffset = 0)
+    bool provablyGreaterThan(Node* lhs, Node* rhs, int32_t minOffset, bool canUseConditionalInferences)
     {
         auto iter = m_relationships.find(lhs);
         if (iter != m_relationships.end()) {
@@ -1052,19 +1112,42 @@ public:
                     && relationship.offset() >= minOffset
                     && relationship.kind() == Relationship::GreaterThan)
                         return true;
+                if (rhs->isInt32Constant() && relationship.minValueOfLeft() >= rhs->asInt32() + minOffset)
+                    return true;
+                if (canUseConditionalInferences
+                    && relationship.left() == lhs
+                    && rhs->isInt32Constant()
+                    && relationship.offset() >= rhs->asInt32() + minOffset
+                    && relationship.kind() == Relationship::ConditionallyGreaterThanConstant)
+                        return true;
             }
         }
         return false;
     }
 
-    bool provablyGreaterThanOrEqual(Node* lhs, Node* rhs)
+    // See note above
+    bool provablyLessThan(Node* lhs, Node* rhs, int32_t maxOffset, bool)
     {
-        return provablyGreaterThan(lhs, rhs, -1);
+        auto iter = m_relationships.find(lhs);
+        if (iter != m_relationships.end()) {
+            for (Relationship relationship : iter->value) {
+                if (relationship.right() == rhs
+                    && relationship.offset() <= maxOffset
+                    && relationship.kind() == Relationship::LessThan)
+                        return true;
+            }
+        }
+        return false;
     }
 
-    bool provablyNonNegative(Node* lhs)
+    bool provablyGreaterThanOrEqual(Node* lhs, Node* rhs, bool canUseConditionalInferences = false)
     {
-        return provablyGreaterThanOrEqual(lhs, m_zero);
+        return provablyGreaterThan(lhs, rhs, -1, canUseConditionalInferences);
+    }
+
+    bool provablyNonNegative(Node* lhs, bool canUseConditionalInferences = false)
+    {
+        return provablyGreaterThanOrEqual(lhs, m_zero, canUseConditionalInferences);
     }
 
     bool run()
@@ -1197,8 +1280,7 @@ public:
                         invert = true;
                     }
                     
-                    auto extractRelationship = [&](Node* compare) -> Relationship {
-                        // FIXME: Handle CompareBelow and CompareBelowEq.
+                    auto extractTakenRelationship = [&](Node* compare) -> Relationship {
                         if (!compare || !compare->isBinaryUseKind(Int32Use))
                             return Relationship();
                         switch (compare->op()) {
@@ -1206,11 +1288,11 @@ public:
                         case CompareStrictEq:
                             return Relationship::safeCreate(
                                 compare->child1().node(), compare->child2().node(),
-                                Relationship::Equal, 0);
+                                Relationship::Equal);
                         case CompareLess:
                             return Relationship::safeCreate(
                                 compare->child1().node(), compare->child2().node(),
-                                Relationship::LessThan, 0);
+                                Relationship::LessThan);
                         case CompareLessEq:
                             return Relationship::safeCreate(
                                 compare->child1().node(), compare->child2().node(),
@@ -1218,13 +1300,70 @@ public:
                         case CompareGreater:
                             return Relationship::safeCreate(
                                 compare->child1().node(), compare->child2().node(),
-                                Relationship::GreaterThan, 0);
+                                Relationship::GreaterThan);
                         case CompareGreaterEq:
                             return Relationship::safeCreate(
                                 compare->child1().node(), compare->child2().node(),
                                 Relationship::GreaterThan, -1);
+                        case CompareBelow:
+                            // Consider a <u b (unsigned)
+                            if (provablyNonNegative(compare->child2().node())) {
+                                // a <u b, 0 <=s b => 0 <=s a <s b
+                                return Relationship::safeCreate(
+                                    compare->child1().node(), compare->child2().node(),
+                                    Relationship::LessThan);
+                            }
+                            return Relationship();
+                        case CompareBelowEq:
+                            if (provablyNonNegative(compare->child2().node())) {
+                                return Relationship::safeCreate(
+                                    compare->child1().node(), compare->child2().node(),
+                                    Relationship::LessThan, -1);
+                            }
+                            return Relationship();
                         default:
                             return Relationship();
+                        }
+                    };
+
+                    auto extractNotTakenRelationship = [&](Node* compare) -> Vector<Relationship, 1> {
+                        if (!compare || !compare->isBinaryUseKind(Int32Use))
+                            return { };
+                        switch (compare->op()) {
+                        case CompareEq:
+                        case CompareStrictEq:
+                        case CompareLess:
+                        case CompareLessEq:
+                        case CompareGreater:
+                        case CompareGreaterEq:
+                            return { extractTakenRelationship(compare).inverse() };
+                        case CompareBelow:
+                            if (provablyNonNegative(compare->child1().node())) {
+                                // !(a <u b), 0 <=s a => b <=s a, 0 <= b
+                                return {
+                                    Relationship::safeCreate(
+                                        compare->child2().node(), compare->child1().node(),
+                                        Relationship::LessThan, -1),
+                                    Relationship::safeCreate(
+                                        compare->child2().node(), compare->child1().node(),
+                                        Relationship::ConditionallyGreaterThanConstant, -1)
+                                };
+                            }
+                            return { };
+                        case CompareBelowEq:
+                            if (provablyNonNegative(compare->child1().node())) {
+                                return {
+                                    Relationship::safeCreate(
+                                        compare->child2().node(), compare->child1().node(),
+                                        Relationship::LessThan),
+                                    Relationship::safeCreate(
+                                        compare->child2().node(), compare->child1().node(),
+                                        Relationship::ConditionallyGreaterThanConstant, -1)
+                                };
+                            }
+                            return { };
+                        default:
+                            return { };
                         }
                     };
 
@@ -1246,20 +1385,20 @@ public:
                         auto [l, r] = extractBooleansFromBitwise(condition);
 
                         if (condition->op() == ArithBitAnd) {
-                            if (auto relationship = extractRelationship(l))
+                            if (auto relationship = extractTakenRelationship(l))
                                 relationshipForTrue.append(relationship);
-                            if (auto relationship = extractRelationship(r))
+                            if (auto relationship = extractTakenRelationship(r))
                                 relationshipForTrue.append(relationship);
                         } else if (condition->op() == ArithBitOr) {
-                            if (auto relationship = extractRelationship(l).inverse())
+                            for (auto relationship : extractNotTakenRelationship(l))
                                 relationshipForFalse.append(relationship);
-                            if (auto relationship = extractRelationship(r).inverse())
+                            for (auto relationship : extractNotTakenRelationship(r))
                                 relationshipForFalse.append(relationship);
                         }
                     } else {
-                        if (auto relationship = extractRelationship(condition))
+                        if (auto relationship = extractTakenRelationship(condition))
                             relationshipForTrue.append(relationship);
-                        if (auto relationship = extractRelationship(condition).inverse())
+                        for (auto relationship : extractNotTakenRelationship(condition))
                             relationshipForFalse.append(relationship);
                     }
 
@@ -1466,25 +1605,11 @@ public:
                     if (iter == m_relationships.end())
                         break;
                     
-                    bool nonNegative = false;
-                    bool lessThanLength = false;
-                    for (Relationship relationship : iter->value) {
-                        if (relationship.minValueOfLeft() >= 0)
-                            nonNegative = true;
-                        
-                        if (relationship.right() == node->child2().node()) {
-                            if (relationship.kind() == Relationship::Equal
-                                && relationship.offset() < 0)
-                                lessThanLength = true;
-                            
-                            if (relationship.kind() == Relationship::LessThan
-                                && relationship.offset() <= 0)
-                                lessThanLength = true;
-                        }
-                    }
+                    bool nonNegative = provablyNonNegative(node->child1().node(), /* canUseConditionalInferences = */ true);
+                    bool lessThanLength = provablyLessThan(node->child1().node(), node->child2().node(), 0, /* canUseConditionalInferences = */ true);
 
                     dataLogLnIf(DFGIntegerRangeOptimizationPhaseInternal::verbose, "CheckInBounds ", node, " has: ", nonNegative, " ", lessThanLength);
-                    
+
                     if (nonNegative && lessThanLength) {
                         executeNode(block->at(nodeIndex));
                         if (Options::validateBoundsCheckElimination()) [[unlikely]] {
@@ -1690,8 +1815,8 @@ private:
             if (node->child1().useKind() == UntypedUse)
                 break;
             // Consider b = ToLength(a)
-            // If a < 0, then b == 0; b >= a
-            // If a >= 0, then b = a; b >= a still
+            // If a < 0, then b == 0, b >= a
+            // If a >= 0, then b = a, b >= a still
             setRelationship(Relationship(node, node->child1().node(), Relationship::GreaterThan, -1));
             // Note that we cannot conclude that b == 0 because it won't get pruned.
             if (provablyNonNegative(node->child1().node()))
