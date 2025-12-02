@@ -21,10 +21,10 @@
 // ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
 // THE POSSIBILITY OF SUCH DAMAGE.
 
-#if canImport(RealityCoreRenderer)
 import Metal
 import WebGPU_Internal
 
+#if canImport(RealityCoreRenderer, _version: 3)
 @_spi(RealityCoreRendererAPI) @_spi(ShaderGraph) import RealityCoreRenderer
 @_spi(RealityCoreRendererAPI) @_spi(ShaderGraph) import RealityKit
 @_spi(UsdLoaderAPI) import USDStageKit
@@ -34,6 +34,7 @@ import USDStageKit
 import _USDStageKit_SwiftUI
 import RealityKit
 import ShaderGraph
+#endif
 
 @objc
 @implementation
@@ -360,6 +361,7 @@ extension DDValueString {
     }
 }
 
+#if canImport(RealityCoreRenderer, _version: 3)
 extension MTLCaptureDescriptor {
     fileprivate convenience init(from device: MTLDevice?) {
         self.init()
@@ -1274,5 +1276,76 @@ extension DDBridgeModelLoader {
         }
     }
 }
+#else
 
+@objc
+@implementation
+extension DDBridgeReceiver {
+    init(device: MTLDevice) {
+    }
+
+    @objc(initRenderer:completionHandler:)
+    func initRenderer(_ texture: MTLTexture) async {
+    }
+
+    @objc(renderWithTexture:)
+    func render(with texture: MTLTexture) {
+    }
+
+    @objc(updateTexture:completionHandler:)
+    func updateTexture(_ data: DDBridgeUpdateTexture) async {
+    }
+
+    @objc(updateMaterial:completionHandler:)
+    func updateMaterial(_ data: DDBridgeUpdateMaterial) async {
+    }
+
+    @objc(updateMesh:completionHandler:)
+    func updateMesh(_ data: DDBridgeUpdateMesh) async {
+    }
+
+    @objc(setTransform:)
+    func setTransform(_ transform: simd_float4x4) {
+    }
+
+    @objc
+    func setCameraDistance(_ distance: Float) {
+    }
+
+    @objc
+    func setPlaying(_ play: Bool) {
+    }
+}
+
+@objc
+@implementation
+extension DDBridgeModelLoader {
+    override init() {
+        super.init()
+    }
+
+    @objc(
+        setCallbacksWithModelUpdatedCallback:
+        textureUpdatedCallback:
+        materialUpdatedCallback:
+    )
+    func setCallbacksWithModelUpdatedCallback(
+        _ modelUpdatedCallback: @escaping ((DDBridgeUpdateMesh) -> (Void)),
+        textureUpdatedCallback: @escaping ((DDBridgeUpdateTexture) -> (Void)),
+        materialUpdatedCallback: @escaping ((DDBridgeUpdateMaterial) -> (Void))
+    ) {
+    }
+
+    @objc
+    func loadModel(from url: Foundation.URL) {
+    }
+
+    @objc
+    func update(_ deltaTime: Double) {
+    }
+
+    @objc
+    func requestCompleted(_ request: NSObject) {
+    }
+}
 #endif
