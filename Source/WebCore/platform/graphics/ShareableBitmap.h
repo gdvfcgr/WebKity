@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2010-2024 Apple Inc. All rights reserved.
+ * Copyright (C) 2010-2025 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -27,6 +27,7 @@
 
 #include <WebCore/CopyImageOptions.h>
 #include <WebCore/DestinationColorSpace.h>
+#include <WebCore/HDRImageGainMap.h>
 #include <WebCore/ImageTypes.h>
 #include <WebCore/IntRect.h>
 #include <WebCore/PlatformImage.h>
@@ -36,6 +37,10 @@
 #include <wtf/ExportMacros.h>
 #include <wtf/RefPtr.h>
 #include <wtf/ThreadSafeRefCounted.h>
+
+#if USE(CG)
+#include <WebCore/ShareableHDRImageGainMap.h>
+#endif
 
 #if USE(SKIA)
 #include <skia/core/SkImageInfo.h>
@@ -51,15 +56,20 @@ class ShareableBitmapConfiguration {
 public:
     ShareableBitmapConfiguration() = default;
 
+    explicit ShareableBitmapConfiguration(const ShareableBitmapConfiguration&) = default;
+    ShareableBitmapConfiguration(ShareableBitmapConfiguration&&) = default;
     WEBCORE_EXPORT ShareableBitmapConfiguration(const IntSize&, std::optional<DestinationColorSpace> = std::nullopt, Headroom = Headroom::None, bool isOpaque = false);
     WEBCORE_EXPORT ShareableBitmapConfiguration(const IntSize&, std::optional<DestinationColorSpace>, Headroom, bool isOpaque, unsigned bitsPerComponent, unsigned bytesPerPixel, unsigned bytesPerRow
 #if USE(CG)
         , CGBitmapInfo
+        , std::optional<ShareableHDRImageGainMap>&& sharedHDRGainMap
 #endif
     );
 #if USE(CG)
     ShareableBitmapConfiguration(NativeImage&);
 #endif
+
+    ShareableBitmapConfiguration& operator=(ShareableBitmapConfiguration&&) = default;
 
     IntSize size() const { return m_size; }
     const DestinationColorSpace& colorSpace() const { return m_colorSpace ? *m_colorSpace : DestinationColorSpace::SRGB(); }
@@ -73,6 +83,7 @@ public:
     unsigned bytesPerRow() const { ASSERT(!m_bytesPerRow.hasOverflowed()); return m_bytesPerRow; }
 #if USE(CG)
     CGBitmapInfo bitmapInfo() const { return m_bitmapInfo; }
+    std::optional<ShareableHDRImageGainMap> sharedHDRGainMap() const { return m_sharedHDRGainMap; }
 #endif
 #if USE(SKIA)
     const SkImageInfo& imageInfo() const { return m_imageInfo; }
@@ -103,6 +114,7 @@ private:
     CheckedUint32 m_bytesPerRow;
 #if USE(CG)
     CGBitmapInfo m_bitmapInfo { 0 };
+    std::optional<ShareableHDRImageGainMap> m_sharedHDRGainMap;
 #endif
 #if USE(SKIA)
     SkImageInfo m_imageInfo;
@@ -183,6 +195,8 @@ public:
     // This is only safe to use when we know that the contents of the shareable bitmap won't change.
     WEBCORE_EXPORT RefPtr<Image> createImage();
 
+    WEBCORE_EXPORT RefPtr<NativeImage> createNativeImage(BackingStoreCopy = CopyBackingStore, ShouldInterpolate = ShouldInterpolate::No);
+
     WEBCORE_EXPORT PlatformImagePtr createPlatformImage(BackingStoreCopy = CopyBackingStore, ShouldInterpolate = ShouldInterpolate::No);
 
 #if USE(CAIRO)
@@ -193,7 +207,7 @@ public:
 #endif
 
 private:
-    ShareableBitmap(ShareableBitmapConfiguration, Ref<SharedMemory>&&);
+    ShareableBitmap(const ShareableBitmapConfiguration&, Ref<SharedMemory>&&);
 
 #if USE(CG)
     static void releaseBitmapContextData(void* typelessBitmap, void* typelessData);

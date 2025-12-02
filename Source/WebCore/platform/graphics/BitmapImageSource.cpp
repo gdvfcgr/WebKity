@@ -568,13 +568,20 @@ Expected<Ref<NativeImage>, DecodingStatus> BitmapImageSource::nativeImageAtIndex
     }
 
     if (!isCompatibleWithOptionsAtIndex(index, subsamplingLevel, options)) {
-        DecodingOptions decodingOptions = { DecodingMode::Synchronous, options.shouldDecodeToHDR() };
-        PlatformImagePtr platformImage = m_decoder->createFrameImageAtIndex(index, subsamplingLevel, decodingOptions);
-
-        RefPtr nativeImage = NativeImage::create(WTFMove(platformImage));
-        if (!nativeImage)
+        PlatformImagePtr platformImage = m_decoder->createFrameImageAtIndex(index, subsamplingLevel, DecodingMode::Synchronous);
+        if (!platformImage)
             return makeUnexpected(DecodingStatus::Invalid);
 
+        DecodingOptions decodingOptions = { DecodingMode::Synchronous, options.shouldDecodeToHDR() };
+        RefPtr<NativeImage> nativeImage;
+
+        if (options.shouldDecodeToHDR() == ShouldDecodeToHDR::Yes) {
+            auto hdrGainMap = m_decoder->frameHDRGainMapAtIndex(index, decodingOptions);
+            nativeImage = NativeImage::create(WTFMove(platformImage), WTFMove(hdrGainMap));
+        } else
+            nativeImage = NativeImage::create(WTFMove(platformImage));
+
+        ASSERT(nativeImage);
         cacheNativeImageAtIndex(index, subsamplingLevel, decodingOptions, nativeImage.releaseNonNull());
     }
 

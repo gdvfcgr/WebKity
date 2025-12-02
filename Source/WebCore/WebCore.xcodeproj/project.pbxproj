@@ -2924,6 +2924,9 @@
 		726D56E3253AE3660002EF90 /* NativeImage.h in Headers */ = {isa = PBXBuildFile; fileRef = 55A336F61D8209F40022C4C7 /* NativeImage.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		727003E6292F2DD50094C64B /* FilterRenderingMode.h in Headers */ = {isa = PBXBuildFile; fileRef = 727003E5292F2DBB0094C64B /* FilterRenderingMode.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		7272D337292F818E00F74D99 /* FilterStyle.h in Headers */ = {isa = PBXBuildFile; fileRef = 7272D336292F767D00F74D99 /* FilterStyle.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		727475F92EC69708007671DC /* HDRImageGainMap.h in Headers */ = {isa = PBXBuildFile; fileRef = 727475F82EC695C3007671DC /* HDRImageGainMap.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		727475FA2EC69D33007671DC /* ShareableCVPixelBuffer.h in Headers */ = {isa = PBXBuildFile; fileRef = 727475F42EC69560007671DC /* ShareableCVPixelBuffer.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		727475FB2EC69D6B007671DC /* ShareableHDRImageGainMap.h in Headers */ = {isa = PBXBuildFile; fileRef = 727475F62EC69560007671DC /* ShareableHDRImageGainMap.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		727610562988B09800897621 /* ApplePayButtonPart.h in Headers */ = {isa = PBXBuildFile; fileRef = 72F8898A29887AB900A6E07A /* ApplePayButtonPart.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		727A7F3A24078B84004D2931 /* ImageBufferIOSurfaceBackend.h in Headers */ = {isa = PBXBuildFile; fileRef = 72BAC3AB23E1E544008D741C /* ImageBufferIOSurfaceBackend.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		72854E692B6987B700E0181A /* NativeImageSource.h in Headers */ = {isa = PBXBuildFile; fileRef = 72854E5D2B6987B300E0181A /* NativeImageSource.h */; };
@@ -13958,6 +13961,11 @@
 		726D56E1253AE0430002EF90 /* PlatformImage.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PlatformImage.h; sourceTree = "<group>"; };
 		727003E5292F2DBB0094C64B /* FilterRenderingMode.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = FilterRenderingMode.h; sourceTree = "<group>"; };
 		7272D336292F767D00F74D99 /* FilterStyle.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = FilterStyle.h; sourceTree = "<group>"; };
+		727475F42EC69560007671DC /* ShareableCVPixelBuffer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ShareableCVPixelBuffer.h; sourceTree = "<group>"; };
+		727475F52EC69560007671DC /* ShareableCVPixelBuffer.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ShareableCVPixelBuffer.cpp; sourceTree = "<group>"; };
+		727475F62EC69560007671DC /* ShareableHDRImageGainMap.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ShareableHDRImageGainMap.h; sourceTree = "<group>"; };
+		727475F72EC69560007671DC /* ShareableHDRImageGainMap.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ShareableHDRImageGainMap.cpp; sourceTree = "<group>"; };
+		727475F82EC695C3007671DC /* HDRImageGainMap.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = HDRImageGainMap.h; sourceTree = "<group>"; };
 		727AFED11A2EA6A0000442E8 /* EXTsRGB.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = EXTsRGB.cpp; sourceTree = "<group>"; };
 		727AFED21A2EA6A0000442E8 /* EXTsRGB.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EXTsRGB.h; sourceTree = "<group>"; };
 		727AFED31A2EA6A0000442E8 /* EXTsRGB.idl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = EXTsRGB.idl; sourceTree = "<group>"; };
@@ -35416,6 +35424,7 @@
 				B2A015950AF6CD53006BCE0E /* GraphicsTypes.h */,
 				77A17A7A12F2890B004E02F6 /* GraphicsTypesGL.h */,
 				FE3DC9902D0BA6F00021B6FC /* GraphicsTZoneImpls.cpp */,
+				727475F82EC695C3007671DC /* HDRImageGainMap.h */,
 				CDA595922146DEC300A84185 /* HEVCUtilities.cpp */,
 				CDA595912146DEC300A84185 /* HEVCUtilities.h */,
 				E3BFBA6B2E036BE600A38E4F /* HostingContext.h */,
@@ -35786,6 +35795,10 @@
 				CDC522422A4F6E7900155FAE /* NullPlaybackSessionInterface.h */,
 				CDC522442A4F705F00155FAE /* NullVideoPresentationInterface.h */,
 				A19311012D1138B7003C8410 /* PlatformTimeRangesCocoa.mm */,
+				727475F52EC69560007671DC /* ShareableCVPixelBuffer.cpp */,
+				727475F42EC69560007671DC /* ShareableCVPixelBuffer.h */,
+				727475F72EC69560007671DC /* ShareableHDRImageGainMap.cpp */,
+				727475F62EC69560007671DC /* ShareableHDRImageGainMap.h */,
 				CDEB3D7224C41A6E001FBEEF /* SourceBufferParser.cpp */,
 				CDEB3D7324C41A6E001FBEEF /* SourceBufferParser.h */,
 				CD8F667024C0F208000C421C /* SourceBufferParserWebM.cpp */,
@@ -43773,6 +43786,7 @@
 				463EF33E293941E200069115 /* HashMapStylePropertyMapReadOnly.h in Headers */,
 				A8748BE012CBF2DC001FBA41 /* HashTools.h in Headers */,
 				E4ED3ECC2768A51D00F17AC8 /* HasSelectorFilter.h in Headers */,
+				727475F92EC69708007671DC /* HDRImageGainMap.h in Headers */,
 				CD3EEF3D25799FB5006563BB /* HdrMetadataType.h in Headers */,
 				CDA595932146DEC300A84185 /* HEVCUtilities.h in Headers */,
 				CDA595982146DF7800A84185 /* HEVCUtilitiesCocoa.h in Headers */,
@@ -46643,6 +46657,8 @@
 				FD45A952175D3F3E00C21EC8 /* ShapeOutsideInfo.h in Headers */,
 				46C963C22B6C992A002F46D1 /* ShareableBitmap.h in Headers */,
 				46C963C62B6C9CAE002F46D1 /* ShareableBitmapHandle.h in Headers */,
+				727475FA2EC69D33007671DC /* ShareableCVPixelBuffer.h in Headers */,
+				727475FB2EC69D6B007671DC /* ShareableHDRImageGainMap.h in Headers */,
 				46ADA8792B6D5B6500D9D746 /* ShareableResource.h in Headers */,
 				1D9F0FC12122029B005D8FD4 /* ShareData.h in Headers */,
 				CD948D8F2B850E8200104CB3 /* SharedAudioDestination.h in Headers */,

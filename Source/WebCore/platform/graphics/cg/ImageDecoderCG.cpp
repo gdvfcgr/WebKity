@@ -46,6 +46,7 @@
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/cf/TypeCastsCF.h>
 
+#include "CoreVideoSoftLink.h"
 #include "MediaAccessibilitySoftLink.h"
 #if ENABLE(QUICKLOOK_FULLSCREEN)
 #include "PhotosFormatSoftLink.h"
@@ -613,6 +614,47 @@ bool ImageDecoderCG::fetchFrameMetaDataAtIndex(size_t index, SubsamplingLevel su
     frame.m_orientation = orientationFromProperties(properties.get());
     frame.m_decodingStatus = frameIsComplete ? DecodingStatus::Complete : DecodingStatus::Partial;
     return true;
+}
+
+std::optional<HDRImageGainMap> ImageDecoderCG::frameHDRGainMapAtIndex(size_t index, const DecodingOptions& decodingOptions)
+{
+#if HAVE(SUPPORT_HDR_DISPLAY_APIS)
+    if (decodingOptions.shouldDecodeToHDR() == ShouldDecodeToHDR::No)
+        return std::nullopt;
+
+    RetainPtr auxiliaryOptions = adoptCF(CFDictionaryCreateMutable(nullptr, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks));
+    CFDictionarySetValue(auxiliaryOptions.get(), kCGImageAuxiliaryDataRepresentation, kCGImageAuxiliaryDataRepresentationPixelBuffer);
+    CFDictionarySetValue(auxiliaryOptions.get(), kCGImageAuxiliaryDataIncludeMeteorPlusMetadata, kCFBooleanTrue);
+
+    RetainPtr auxiliaryInfo = adoptCF(CGImageSourceCopyAuxiliaryDataInfoAtIndexWithOptions(m_nativeDecoder.get(), index, kCGImageAuxiliaryDataTypeISOGainMap, auxiliaryOptions.get()));
+    if (!auxiliaryInfo)
+        return std::nullopt;
+
+    RetainPtr metadata = static_cast<CGImageMetadataRef>(CFDictionaryGetValue(auxiliaryInfo.get(), kCGImageAuxiliaryDataInfoMetadata));
+    RetainPtr gainMap = static_cast<CVPixelBufferRef>(const_cast<void*>(CFDictionaryGetValue(auxiliaryInfo.get(), kCGImageAuxiliaryDataInfoPixelBuffer)));
+    RetainPtr colorspace = static_cast<CGColorSpaceRef>(const_cast<void*>(CFDictionaryGetValue(auxiliaryInfo.get(), kCGImageAuxiliaryDataInfoColorSpace)));
+
+    if (!metadata || !gainMap || !colorspace)
+        return std::nullopt;
+
+    // Set sRGB color space on gain map if it doesn't have one
+#if HAVE(CVBUFFERCOPYATTACHMENTS)
+    RetainPtr gainMapColorSpaceRef = adoptCF(CVBufferCopyAttachment(gainMap.get(), kCVImageBufferCGColorSpaceKey, nullptr));
+#else
+    RetainPtr gainMapColorSpaceRef = adoptCF(CVBufferGetAttachment(gainMap.get(), kCVImageBufferCGColorSpaceKey, nullptr));
+#endif
+    RetainPtr gainMapColorSpace = static_cast<CGColorSpaceRef>(const_cast<void*>(gainMapColorSpaceRef.get()));
+    if (!gainMapColorSpace) {
+        if (RetainPtr sRGBColorSpace = adoptCF(CGColorSpaceCreateWithName(kCGColorSpaceSRGB)))
+            CVBufferSetAttachment(gainMap.get(), kCVImageBufferCGColorSpaceKey, sRGBColorSpace.get(), kCVAttachmentMode_ShouldPropagate);
+    }
+
+    return HDRImageGainMap { WTFMove(metadata), WTFMove(gainMap), DestinationColorSpace(WTFMove(colorspace)) };
+#else
+    UNUSED_PARAM(index);
+    UNUSED_PARAM(decodingOptions);
+    return std::nullopt;
+#endif
 }
 
 PlatformImagePtr ImageDecoderCG::createFrameImageAtIndex(size_t index, SubsamplingLevel subsamplingLevel, const DecodingOptions& decodingOptions)

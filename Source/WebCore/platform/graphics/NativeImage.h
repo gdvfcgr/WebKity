@@ -27,6 +27,7 @@
 
 #pragma once
 
+#include <WebCore/HDRImageGainMap.h>
 #include <WebCore/ImageTypes.h>
 #include <WebCore/PlatformExportMacros.h>
 #include <WebCore/PlatformImage.h>
@@ -49,13 +50,15 @@ class NativeImage : public ThreadSafeRefCounted<NativeImage>, public CanMakeThre
     WTF_MAKE_TZONE_ALLOCATED(NativeImage);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(NativeImage);
 public:
-    static WEBCORE_EXPORT RefPtr<NativeImage> create(PlatformImagePtr&&);
+    WEBCORE_EXPORT static RefPtr<NativeImage> create(PlatformImagePtr&&, std::optional<HDRImageGainMap>&& = std::nullopt);
     // Creates a NativeImage that is intended to be drawn once or only few times. Signals the platform to avoid generating any caches for the image.
-    static WEBCORE_EXPORT RefPtr<NativeImage> createTransient(PlatformImagePtr&&);
+    WEBCORE_EXPORT static RefPtr<NativeImage> createTransient(PlatformImagePtr&&);
 
     WEBCORE_EXPORT virtual ~NativeImage();
 
     WEBCORE_EXPORT virtual const PlatformImagePtr& platformImage() const;
+    WEBCORE_EXPORT const PlatformImagePtr& platformImageForDrawing() const;
+    WEBCORE_EXPORT const std::optional<HDRImageGainMap>& hdrGainMap() const;
     WEBCORE_EXPORT virtual IntSize size() const;
     WEBCORE_EXPORT virtual bool hasAlpha() const;
     std::optional<Color> singlePixelSolidColor() const;
@@ -82,11 +85,12 @@ public:
     }
 
 protected:
-    WEBCORE_EXPORT NativeImage(PlatformImagePtr&&);
+    WEBCORE_EXPORT NativeImage(PlatformImagePtr&&, std::optional<HDRImageGainMap>&& = std::nullopt);
 
     void computeHeadroom();
 
     mutable PlatformImagePtr m_platformImage;
+    mutable std::optional<HDRImageGainMap> m_hdrGainMap;
     mutable Headroom m_headroom { Headroom::None };
     mutable WeakHashSet<RenderingResourceObserver> m_observers;
     RenderingResourceIdentifier m_renderingResourceIdentifier { RenderingResourceIdentifier::generate() };

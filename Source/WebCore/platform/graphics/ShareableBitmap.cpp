@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2010-2024 Apple Inc. All rights reserved.
+ * Copyright (C) 2010-2025 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -58,6 +58,7 @@ ShareableBitmapConfiguration::ShareableBitmapConfiguration(const IntSize& size, 
 ShareableBitmapConfiguration::ShareableBitmapConfiguration(const IntSize& size, std::optional<DestinationColorSpace> colorSpace, Headroom headroom, bool isOpaque, unsigned bitsPerComponent, unsigned bytesPerPixel, unsigned bytesPerRow
 #if USE(CG)
     , CGBitmapInfo bitmapInfo
+    , std::optional<ShareableHDRImageGainMap>&& sharedHDRGainMap
 #endif
 )
     : m_size(size)
@@ -69,6 +70,7 @@ ShareableBitmapConfiguration::ShareableBitmapConfiguration(const IntSize& size, 
     , m_bytesPerRow(bytesPerRow)
 #if USE(CG)
     , m_bitmapInfo(bitmapInfo)
+    , m_sharedHDRGainMap(WTFMove(sharedHDRGainMap))
 #endif
 #if USE(SKIA)
     , m_imageInfo(SkImageInfo::MakeN32Premul(size.width(), size.height(), this->colorSpace().platformColorSpace()))
@@ -150,11 +152,10 @@ std::optional<Ref<ShareableBitmap>> ShareableBitmap::createReadOnly(std::optiona
     if (!handle)
         return std::nullopt;
 
-    auto sharedMemory = SharedMemory::map(WTFMove(handle->m_handle), SharedMemory::Protection::ReadOnly);
-    if (!sharedMemory)
-        return std::nullopt;
+    if (RefPtr bitmap = create(WTFMove(*handle), SharedMemory::Protection::ReadOnly))
+        return { bitmap.releaseNonNull() };
 
-    return adoptRef(*new ShareableBitmap(handle->m_configuration, sharedMemory.releaseNonNull()));
+    return std::nullopt;
 }
 
 auto ShareableBitmap::createHandle(SharedMemory::Protection protection) const -> std::optional<Handle>
@@ -170,7 +171,7 @@ auto ShareableBitmap::createReadOnlyHandle() const -> std::optional<Handle>
     return createHandle(SharedMemory::Protection::ReadOnly);
 }
 
-ShareableBitmap::ShareableBitmap(ShareableBitmapConfiguration configuration, Ref<SharedMemory>&& sharedMemory)
+ShareableBitmap::ShareableBitmap(const ShareableBitmapConfiguration& configuration, Ref<SharedMemory>&& sharedMemory)
     : m_configuration(configuration)
     , m_sharedMemory(WTFMove(sharedMemory))
 {
@@ -185,6 +186,18 @@ std::span<const uint8_t> ShareableBitmap::span() const
 std::span<uint8_t> ShareableBitmap::mutableSpan()
 {
     return m_sharedMemory->mutableSpan();
+}
+
+RefPtr<NativeImage> ShareableBitmap::createNativeImage(BackingStoreCopy copyBehavior, ShouldInterpolate shouldInterpolate)
+{
+    PlatformImagePtr platformImage = createPlatformImage(copyBehavior, shouldInterpolate);
+    if (!platformImage)
+        return nullptr;
+#if USE(CG)
+    if (auto sharedHDRGainMap = m_configuration.sharedHDRGainMap())
+        return NativeImage::create(WTFMove(platformImage), sharedHDRGainMap->createHDRGainMap(copyBehavior));
+#endif
+    return NativeImage::create(WTFMove(platformImage));
 }
 
 } // namespace WebCore

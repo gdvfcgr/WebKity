@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/DecodingOptions.h>
+#include <WebCore/HDRImageGainMap.h>
 #include <WebCore/ImageOrientation.h>
 #include <WebCore/ImageTypes.h>
 #include <WebCore/IntPoint.h>
@@ -113,6 +114,8 @@ public:
     virtual bool frameHasAlphaAtIndex(size_t) const = 0;
 
     WEBCORE_EXPORT virtual bool fetchFrameMetaDataAtIndex(size_t, SubsamplingLevel, const DecodingOptions&, ImageFrame&) const;
+
+    virtual std::optional<HDRImageGainMap> frameHDRGainMapAtIndex(size_t, const DecodingOptions&) { return std::nullopt; }
 
     virtual PlatformImagePtr createFrameImageAtIndex(size_t, SubsamplingLevel = SubsamplingLevel::Default, const DecodingOptions& = DecodingOptions(DecodingMode::Synchronous)) = 0;
 

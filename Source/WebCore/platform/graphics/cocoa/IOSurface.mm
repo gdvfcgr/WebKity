@@ -134,7 +134,7 @@ std::unique_ptr<IOSurface> IOSurface::createFromImage(IOSurfacePool* pool, CGIma
     size_t width = CGImageGetWidth(image);
     size_t height = CGImageGetHeight(image);
 
-    auto surface = IOSurface::create(pool, IntSize(width, height), DestinationColorSpace { CGImageGetColorSpace(image) }, Name::ImageBuffer);
+    auto surface = IOSurface::create(pool, IntSize(width, height), DestinationColorSpace::SRGB(), Name::ImageBuffer);
     if (!surface)
         return nullptr;
     auto context = surface->createPlatformContext();

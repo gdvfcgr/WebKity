@@ -266,7 +266,7 @@ void GraphicsContextCG::restore(GraphicsContextState::Purpose purpose)
 
 void GraphicsContextCG::drawNativeImage(NativeImage& nativeImage, const FloatRect& destRect, const FloatRect& srcRect, ImagePaintingOptions options)
 {
-    auto image = nativeImage.platformImage();
+    auto image = nativeImage.platformImageForDrawing();
     if (!image)
         return;
     auto imageSize = nativeImage.size();
