@@ -64,7 +64,8 @@ pas_large_heap_try_allocate(pas_large_heap* heap,
                             size_t size, size_t alignment,
                             pas_allocation_mode allocation_mode,
                             const pas_heap_config* config,
-                            pas_physical_memory_transaction* transaction);
+                            pas_physical_memory_transaction* transaction,
+                            bool use_system_malloc);
 
 /* Returns true if an object was found and deallocated. */
 PAS_API bool pas_large_heap_try_deallocate(uintptr_t base,

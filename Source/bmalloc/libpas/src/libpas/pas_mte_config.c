@@ -39,6 +39,7 @@
 #endif
 
 #include "pas_all_heaps.h"
+#include "pas_basic_heap_runtime_config.h"
 #include "pas_heap.h"
 #include "pas_mte.h"
 #include "pas_scavenger.h"
@@ -67,6 +68,13 @@ extern const pas_heap_config pas_utility_heap_config;
 
 #if defined(PAS_USE_OPENSOURCE_MTE) && PAS_USE_OPENSOURCE_MTE
 #if PAS_ENABLE_MTE
+
+static pas_basic_heap_runtime_config* all_bmalloc_runtime_configs[] = {
+    &bmalloc_flex_runtime_config,
+    &bmalloc_intrinsic_runtime_config,
+    &bmalloc_typed_runtime_config,
+    &bmalloc_primitive_runtime_config,
+};
 
 static int is_env_false(const char* var)
 {
@@ -163,6 +171,12 @@ static void pas_mte_do_initialization(void)
             *medium_byte = 1;
             *enabled_byte = 1;
             *hardened_byte = 1;
+
+            for (size_t i = 0; i < sizeof(all_bmalloc_runtime_configs) / sizeof(void*); i++) {
+                pas_basic_heap_runtime_config* cfg = all_bmalloc_runtime_configs[i];
+                cfg->base.max_segregated_object_size = PAS_MIN(cfg->base.max_segregated_object_size, 32 * 1024);
+                cfg->base.max_bitfit_object_size = PAS_MIN(cfg->base.max_bitfit_object_size, 32 * 1024);
+            }
         } else {
             *medium_byte = 0;
 #if !PAS_USE_MTE_IN_WEBCONTENT

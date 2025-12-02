@@ -202,6 +202,11 @@ struct pas_heap_config {
 
     /* Configure whether probabilistic guard malloc may be called or not during allocation. */
     bool pgm_enabled;
+
+    /* If true, user allocations too large to be MTE-tagged will instead be
+     * allocated through the system allocator, which provides additional
+     * memory protection guarantees. */
+    bool delegate_large_user_allocations;
 };
 
 #define PAS_HEAP_CONFIG_SPECIALIZATIONS(lower_case_heap_config_name) \
