@@ -151,19 +151,20 @@ public:
 
     JSDOMGlobalObject* globalObject();
 
-    class Iterator : public RefCounted<Iterator> {
+    class Iterator : public RefCountedAndCanMakeWeakPtr<Iterator> {
     public:
         static Ref<Iterator> create(Ref<ReadableStreamDefaultReader>&&, bool preventCancel);
         ~Iterator();
 
-        using Result = std::optional<JSC::JSValue>;
-        using Callback = CompletionHandler<void(ExceptionOr<Result>&&)>;
-        void next(Callback&&);
+        Ref<DOMPromise> next(JSDOMGlobalObject&);
+        bool isFinished() const;
+        Ref<DOMPromise> returnSteps(JSDOMGlobalObject&, JSC::JSValue);
 
     private:
         Iterator(Ref<ReadableStreamDefaultReader>&&, bool preventCancel);
 
         const Ref<ReadableStreamDefaultReader> m_reader;
+        bool m_preventCancel { false };
     };
 
     ExceptionOr<Ref<Iterator>> createIterator(ScriptExecutionContext*, IteratorOptions&&);
