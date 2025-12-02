@@ -309,4 +309,18 @@ bool BrowsingContextGroup::hasRemotePages(const WebPageProxy& page)
     return it != m_remotePages.end() && !it->value.isEmpty();
 }
 
+bool BrowsingContextGroup::isFrameProcessInUse(const FrameProcess& process)
+{
+    for (const auto& page : m_pages) {
+        RefPtr mainFrame = page.mainFrame();
+        if (!mainFrame)
+            continue;
+
+        if (&mainFrame->frameProcess() == &process)
+            return true;
+    }
+
+    return false;
+}
+
 } // namespace WebKit
