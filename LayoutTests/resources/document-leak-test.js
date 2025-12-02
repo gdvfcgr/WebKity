@@ -49,6 +49,8 @@ function iframeLeaked()
     }
 }
 
+var done = false;
+
 function iframeSentMessage(message)
 {
     if (message.data === "testFailed") {
@@ -62,9 +64,12 @@ function iframeSentMessage(message)
 
     iframe.addEventListener("load", () => {
         let handle = setInterval(() => {
+            if (done)
+                return;
             gc();
             if (!internals.isDocumentAlive(frameDocumentID)) {
                 clearInterval(handle);
+                done = true;
                 testPassed("The iframe document didn't leak.");
                 finishJSTest();
             }
