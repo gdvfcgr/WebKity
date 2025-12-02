@@ -57,6 +57,9 @@ private:
     void closePage() final;
     void focus() final;
     void unfocus() final;
+#if PLATFORM(COCOA) && ENABLE(DRAG_SUPPORT)
+    void propagateDragAndDrop(WebCore::FrameIdentifier, WebCore::RemoteUserInputEventData) final;
+#endif
     void documentURLForConsoleLog(CompletionHandler<void(const URL&)>&&) final;
     void dispatchDecidePolicyForNavigationAction(const WebCore::NavigationAction&, const WebCore::ResourceRequest&, const WebCore::ResourceResponse& redirectResponse, WebCore::FormState*, const String& clientRedirectSourceForHistory, std::optional<WebCore::NavigationIdentifier>, std::optional<WebCore::HitTestResult>&&, bool hasOpener, WebCore::IsPerformingHTTPFallback, WebCore::SandboxFlags, WebCore::PolicyDecisionMode, WebCore::FramePolicyFunction&&) final;
     void updateSandboxFlags(WebCore::SandboxFlags) final;
