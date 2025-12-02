@@ -434,3 +434,23 @@ body {
         }
     }
 }
+
+body.mac-platform.low-contrast-accent {
+    --breakpoint-color: hsl(211, 100%, 50%);
+    --breakpoint-color-disabled: hsl(211, 82%, 82%);
+    --glyph-color-active: hsl(212, 92%, 54%);
+    --glyph-color-active-pressed: hsl(218, 85%, 52%);
+    --selected-background-color: hsl(212, 92%, 54%);
+    --selected-text-background-color: hsl(210, 98%, 93%);
+
+    @media (prefers-color-scheme: dark) {
+        --glyph-color-active: hsl(212, 100%, 71%);
+        --glyph-color-active-pressed: hsl(212, 92%, 74%);
+        --selected-background-color: hsl(219, 80%, 43%);
+        --selected-text-background-color: hsl(230, 51%, 36%);
+    }
+}
+
+body.mac-platform.low-contrast-accent .slider:focus {
+    border-color: hsl(212, 92%, 54%);
+}
