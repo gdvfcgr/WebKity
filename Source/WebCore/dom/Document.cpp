@@ -4828,13 +4828,46 @@ void Document::updateBaseURL()
     considerSpeculationRules();
 }
 
+// https://html.spec.whatwg.org/C#consider-speculative-loads
 void Document::considerSpeculationRules()
 {
     if (!settings().speculationRulesPrefetchEnabled())
         return;
+
+    // 1. If document's node navigable is not a top-level traversable, then return.
     RefPtr frame = this->frame();
-    if (!frame || frame->documentIsBeingReplaced() || !frame->window() || !isHTMLDocument())
+    if (!frame ||  !frame->isMainFrame() || frame->documentIsBeingReplaced() || !frame->window() || !isHTMLDocument() || !m_domWindow)
         return;
+
+    // 2. If document's consider speculative loads microtask queued is true, then return.
+    if (m_speculationRulesConsiderationScheduled)
+        return;
+
+    // 3. Set document's consider speculative loads microtask queued to true.
+    m_speculationRulesConsiderationScheduled = true;
+    // 4. Queue a microtask given document to run the following steps:
+    eventLoop().queueMicrotask([weakThis = WeakPtr<Document, WeakPtrImplWithEventTargetData> { *this }] {
+        RefPtr protectedThis = weakThis.get();
+        if (!protectedThis)
+            return;
+
+        // 4.1. Set document's consider speculative loads microtask queued to false.
+        protectedThis->m_speculationRulesConsiderationScheduled = false;
+        // 4.2 Run the inner consider speculative loads steps for document.
+        protectedThis->processSpeculationRules();
+    });
+}
+
+// https://html.spec.whatwg.org/C#inner-consider-speculative-loads-steps
+void Document::processSpeculationRules()
+{
+    // 1. If document is not fully active, then return.
+    if (!isFullyActive() || !isHTMLDocument())
+        return;
+
+    RefPtr frame = this->frame();
+    ASSERT(frame);
+
     auto anchors = links();
     auto iterator = anchors->createIterator(this);
     for (RefPtr element = iterator.next(); element; element = iterator.next()) {
@@ -4844,10 +4877,55 @@ void Document::considerSpeculationRules()
         }
     }
     // Prefetch all the URL lists that need to be prefetched immediately
+    // https://html.spec.whatwg.org/C#prefetch-candidate-grouping
     constexpr bool lowPriority { true };
+
+    struct PrefetchCandidate {
+        Vector<Vector<String>> tagSets;
+        std::optional<ReferrerPolicy> referrerPolicy;
+    };
+
+    HashMap<URL, PrefetchCandidate> urlGroups;
+
     for (const auto& rule : speculationRules()->prefetchRules()) {
-        for (const auto& url : rule.urls)
-            frame->loader().prefetch(url, rule.tags, rule.referrerPolicy, lowPriority);
+        for (const auto& url : rule.urls) {
+            auto& group = urlGroups.ensure(url, [] {
+                return PrefetchCandidate { };
+            }).iterator->value;
+
+            group.tagSets.append(rule.tags);
+
+            // Use the first referrer policy encountered for each URL
+            if (!group.referrerPolicy)
+                group.referrerPolicy = rule.referrerPolicy;
+        }
+    }
+
+    for (auto& [url, group] : urlGroups) {
+        // 7.2 Let tagsToSend be the result of collecting tags from speculative load candidates given group.
+        // https://html.spec.whatwg.org/C#collect-tags-from-speculative-load-candidates
+        HashSet<String> uniqueTags;
+        bool hasNullTag = false;
+        for (const auto& tags : group.tagSets) {
+            for (const auto& tag : tags) {
+                if (tag.isNull()) {
+                    hasNullTag = true;
+                    continue;
+                }
+                uniqueTags.add(tag);
+            }
+        }
+
+        Vector<String> tagsToSend;
+        tagsToSend.reserveCapacity(uniqueTags.size() + (hasNullTag ? 1 : 0));
+        if (hasNullTag)
+            tagsToSend.append(nullAtom());
+        for (const auto& tag : uniqueTags)
+            tagsToSend.append(tag);
+        std::sort(tagsToSend.begin(), tagsToSend.end(), codePointCompareLessThan);
+
+        // 7.4. Start a referrer-initiated navigational prefetch given document and prefetchRecord.
+        frame->loader().prefetch(url, tagsToSend, group.referrerPolicy, lowPriority);
     }
 }
 
