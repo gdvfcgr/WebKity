@@ -27,8 +27,9 @@
 
 #include <WebCore/EventTargetInlines.h>
 #include <WebCore/JSDOMBinding.h>
-#include <WebCore/JSDOMBindingSecurity.h>
+#include <WebCore/JSDOMBindingSecurityInlines.h>
 #include <WebCore/JSDOMOperation.h>
+#include <WebCore/JSDOMWindow.h>
 #include <WebCore/LocalDOMWindow.h>
 
 namespace WebCore {
@@ -71,9 +72,12 @@ public:
         if (thisObject.isNull()) [[unlikely]]
             return throwThisTypeError(lexicalGlobalObject, throwScope, "EventTarget", operationName);
 
-        auto& wrapped = thisObject.wrapped();
-        if (auto window = dynamicDowncast<LocalDOMWindow>(wrapped)) {
-            if (!window->frame() || !BindingSecurity::shouldAllowAccessToDOMWindow(&lexicalGlobalObject, *window, ThrowSecurityError))
+        if (auto* domWindow = toJSDOMGlobalObject<JSDOMWindow>(vm, thisValue)) {
+            if (auto window = dynamicDowncast<LocalDOMWindow>(domWindow->wrapped())) {
+                if (!window->frame())
+                    return JSC::JSValue::encode(JSC::jsUndefined());
+            }
+            if (!BindingSecurity::shouldAllowAccessToDOMWindow(&lexicalGlobalObject, *domWindow, ThrowSecurityError))
                 return JSC::JSValue::encode(JSC::jsUndefined());
         }
 
