@@ -164,6 +164,9 @@ struct FontPlatformDataAttributes {
 
 #if USE(CORE_TEXT)
 
+using SystemUIFontType = uint32_t;
+#define SystemUIFontTypeNone UINT32_MAX
+
 // FIXME: Some of these structures have std::optional<RetainPtr<>> which seems weird,
 // but generated encode/decode of RetainPtrs doesn't currently handle null values very well.
 // Once it does, remove the std::optional redirect.
@@ -244,6 +247,12 @@ struct FontMetadata {
 };
 
 struct InstalledFont {
+    struct SystemUIFont {
+        SystemUIFontType systemUIFontType { SystemUIFontTypeNone };
+        String language;
+        RetainPtr<CTFontRef> toCTFont(double pointSize) const;
+    };
+
     struct PostScriptFont {
         String postScriptName;
         CTFontDescriptorOptions fontDescriptorOptions;
@@ -251,7 +260,7 @@ struct InstalledFont {
         RetainPtr<CTFontRef> toCTFont(double pointSize) const;
     };
 
-    Variant<PostScriptFont> font;
+    Variant<SystemUIFont, PostScriptFont> font;
     FontMetadata metadata;
     WEBCORE_EXPORT RetainPtr<CTFontRef> toCTFont() const;
     Ref<Font> toFont() const;

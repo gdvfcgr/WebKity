@@ -1029,6 +1029,16 @@ std::optional<InstalledFont> Font::toSerializableInstalledFont() const
         platformData().syntheticOblique()
     };
 
+    if ((SystemUIFontType)CTFontGetUIFontType(ctFont.get()) != SystemUIFontTypeNone) {
+        return InstalledFont {
+            InstalledFont::SystemUIFont {
+                (SystemUIFontType)CTFontGetUIFontType(ctFont.get()),
+                adoptCF(checked_cf_cast<CFStringRef>(CTFontCopyAttribute(ctFont.get(), kCTFontDescriptorLanguageAttribute))).get()
+            },
+            fontData
+        };
+    }
+
     RetainPtr fontDescriptor = adoptCF(CTFontCopyFontDescriptor(ctFont.get()));
     RetainPtr attributes = adoptCF(CTFontDescriptorCopyAttributes(fontDescriptor.get()));
     return InstalledFont {
