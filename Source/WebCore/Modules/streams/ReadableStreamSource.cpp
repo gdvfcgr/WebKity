@@ -77,6 +77,12 @@ void ReadableStreamSource::cancel(JSC::JSValue)
     doCancel();
 }
 
+void ReadableStreamSource::error(JSC::JSGlobalObject& globalObject, JSC::JSValue value)
+{
+    if (m_controller)
+        m_controller->error(globalObject, value);
+}
+
 void ReadableStreamSource::clean()
 {
     if (m_promise) {
