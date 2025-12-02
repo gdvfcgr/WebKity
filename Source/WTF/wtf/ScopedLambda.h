@@ -41,7 +41,6 @@ namespace WTF {
 // Note that this relies on foo() not escaping the lambda. The lambda is only valid while foo() is
 // on the stack - hence the name ScopedLambda.
 
-template<typename FunctionType> class ScopedLambda;
 template<typename ResultType, typename... ArgumentTypes>
 class ScopedLambda<ResultType (ArgumentTypes...)> {
     WTF_FORBID_HEAP_ALLOCATION;
