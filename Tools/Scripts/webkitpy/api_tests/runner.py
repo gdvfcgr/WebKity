@@ -45,6 +45,24 @@ def run_shard(name, *tests):
     return _Worker.instance.run(name, *tests)
 
 
+def run_cross_test_single_iteration(test_name):
+    """Run a single iteration of cross-test. TaskPool will handle infinite looping."""
+    # Check if worker is ready - infinite tasks can start before setup completes
+    if _Worker.instance is None:
+        # Worker not ready yet, return early (TaskPool will retry)
+        _log.debug('Worker not ready for {}, skipping iteration'.format(test_name))
+        return f"Worker not ready for {test_name}, skipping iteration"
+
+    binary_name = test_name.split('.')[0]
+    test_suffix = '.'.join(test_name.split('.')[1:])
+
+    try:
+        _Worker.instance._run_single_test(binary_name, test_suffix)
+        return f"Cross-test iteration completed for {test_name}"
+    except Exception as e:
+        _log.error('Error in cross-test iteration for {}: {}'.format(test_name, e))
+        raise  # Re-raise so TaskPool can handle the error appropriately
+
 def report_result(worker, test, status, output, elapsed=None):
     if elapsed < Runner.ELAPSED_THRESHOLD and status == Runner.STATUS_PASSED and (not output or Runner.instance.port.get_option('quiet')):
         Runner.instance.printer.write_update('{} {} {}'.format(worker, test, Runner.NAME_FOR_STATUS[status]))
@@ -146,7 +164,6 @@ class Runner(object):
             Runner.instance = self
             mutually_exclusive_groups = list(self.port.sharding_groups(suite='api-tests').keys())
             workers = (num_workers if num_workers and num_workers >= self._num_workers else max(self.port.default_child_processes() or self._num_workers, self._num_workers) if mutually_exclusive_groups else self._num_workers)
-            self._num_workers = min(workers, len(shards))
 
             devices = None
             if getattr(self.port, 'DEVICE_MANAGER', None):
@@ -155,44 +172,127 @@ class Runner(object):
                     initialized_devices=self.port.DEVICE_MANAGER.INITIALIZED_DEVICES,
                 )
 
-            # Separate system and non-system shards
+            supplied_tests_raw = self.port.get_option('cross_test_with')
+            cross_test_tasks = []
+
+            if supplied_tests_raw:
+                supplied_tests = []
+                for test_arg in supplied_tests_raw:
+                    supplied_tests.extend(test_arg.split())
+
+                _log.info('Cross-test mode: creating infinite loop tasks for tests: {}'.format(supplied_tests))
+                cross_test_tasks = supplied_tests
+
+            # Calculate batching for cross-test tasks to prevent overwhelming workers
+            max_infinite_workers = max(1, workers // 3)  # Reserve 1/3 of workers for infinite tasks
+            cross_test_batches = []
+
+            if cross_test_tasks:
+                if len(cross_test_tasks) <= max_infinite_workers:
+                    # All tasks fit in one batch
+                    cross_test_batches = [cross_test_tasks]
+                else:
+                    # Split into batches of max_infinite_workers
+                    for i in range(0, len(cross_test_tasks), max_infinite_workers):
+                        batch = cross_test_tasks[i:i + max_infinite_workers]
+                        cross_test_batches.append(batch)
+                    _log.info('Cross-test batching: {} tasks split into {} batches of max {} tasks each'.format(
+                        len(cross_test_tasks), len(cross_test_batches), max_infinite_workers))
+
+            # For worker calculation, use current batch size (first batch or all if unbatched)
+            current_cross_test_count = len(cross_test_batches[0]) if cross_test_batches else 0
+            effective_work_count = len(shards) + current_cross_test_count
+            self._num_workers = min(workers, max(effective_work_count, 1))
+            _log.info('Worker allocation: {} shards + {} cross-test (batch 1/{}) = {} workers needed, spawning {} (limit: {})'.format(
+                len(shards), current_cross_test_count, len(cross_test_batches) if cross_test_batches else 0,
+                effective_work_count, self._num_workers, workers))
+
             system_shards = {}
             non_system_shards = {}
 
             for name, tests in iteritems(shards):
                 group = self.port.group_for_shard(type('Shard', (), {'name': name})(), suite='api-tests')
-                if group == 'system' and not self.port.get_option('fully_parallel'):
+                if group == 'system' and not self.port.get_option('fully_parallel') and not cross_test_tasks:
                     system_shards[name] = tests
                 else:
                     non_system_shards[name] = tests
 
-            # Run non-system tests first
-            if non_system_shards:
-                non_system_groups = [group for group in mutually_exclusive_groups if group != 'system']
-                with TaskPool(
-                    workers=self._num_workers,
-                    mutually_exclusive_groups=non_system_groups,
-                    setup=setup_shard, setupkwargs=dict(port=self.port, devices=devices, log_limit=self.log_limit), teardown=teardown_shard,
-                ) as pool:
-                    was_sent = set()
+            if non_system_shards or cross_test_batches:
+                # Process cross-test batches sequentially
+                for batch_index, cross_test_batch in enumerate(cross_test_batches if cross_test_batches else [[]]):
+                    if cross_test_batch:
+                        _log.info('Running batch {}/{}: {} regular shards with {} cross-test infinite loops'.format(
+                            batch_index + 1, len(cross_test_batches), len(non_system_shards), len(cross_test_batch)))
+                    else:
+                        _log.info('Running {} regular shards (no cross-test tasks)'.format(len(non_system_shards)))
 
-                    # Dispatch shards from non-system groups first
-                    for name, tests in iteritems(non_system_shards):
-                        group = self.port.group_for_shard(type('Shard', (), {'name': name})(), suite='api-tests')
-                        if group and group != 'system' and not self.port.get_option('fully_parallel'):
-                            was_sent.add(name)
-                            pool.do(run_shard, name, *tests, group=group)
+                    non_system_groups = [group for group in mutually_exclusive_groups if group != 'system']
+                    cross_test_groups = []
+                    if cross_test_batch:
+                        # Create unique groups for each cross-test task so they get separate workers
+                        for i, test_name in enumerate(cross_test_batch):
+                            cross_test_group = 'cross-test-{}'.format(i)
+                            cross_test_groups.append(cross_test_group)
+                            non_system_groups.append(cross_test_group)
 
-                    # Dispatch remaining non-system shards
-                    for name, tests in iteritems(non_system_shards):
-                        if name in was_sent:
-                            continue
-                        pool.do(run_shard, name, *tests)
+                    # Calculate workers for this batch
+                    batch_cross_test_count = len(cross_test_batch)
+                    batch_effective_work_count = len(non_system_shards) + batch_cross_test_count
+                    batch_workers = min(workers, max(batch_effective_work_count, 1))
 
-                    pool.wait()
+                    with TaskPool(
+                        workers=batch_workers,
+                        mutually_exclusive_groups=non_system_groups,
+                        setup=setup_shard, setupkwargs=dict(port=self.port, devices=devices, log_limit=self.log_limit), teardown=teardown_shard,
+                    ) as pool:
 
-            # Run system tests after all non-system tests complete
-            if system_shards:
+                        for i, test_name in enumerate(cross_test_batch):
+                            cross_test_group = cross_test_groups[i]
+                            _log.info('Dispatching infinite cross-test task for {} to group {} (batch {}/{})'.format(
+                                test_name, cross_test_group, batch_index + 1, len(cross_test_batches)))
+                            pool.do(run_cross_test_single_iteration, test_name, infinite=True, group=cross_test_group)
+
+                        # Run regular shards with each batch - this is the whole point of cross-testing
+                        for name, tests in iteritems(non_system_shards):
+                            if name.startswith('cross-test.'):
+                                continue
+
+                            group = self.port.group_for_shard(type('Shard', (), {'name': name})(), suite='api-tests')
+
+                            # Skip system shards in cross-test mode
+                            if cross_test_batches and group == 'system':
+                                continue
+
+                            if group and group != 'system' and not self.port.get_option('fully_parallel'):
+                                pool.do(run_shard, name, *tests, group=group)
+                            else:
+                                pool.do(run_shard, name, *tests)
+
+                        pool.wait()
+
+                # Handle case with no cross-test tasks but regular shards exist
+                if not cross_test_batches and non_system_shards:
+                    _log.info('Running {} regular shards (no cross-test tasks)'.format(len(non_system_shards)))
+
+                    non_system_groups = [group for group in mutually_exclusive_groups if group != 'system']
+
+                    with TaskPool(
+                        workers=self._num_workers,
+                        mutually_exclusive_groups=non_system_groups,
+                        setup=setup_shard, setupkwargs=dict(port=self.port, devices=devices, log_limit=self.log_limit), teardown=teardown_shard,
+                    ) as pool:
+
+                        for name, tests in iteritems(non_system_shards):
+                            group = self.port.group_for_shard(type('Shard', (), {'name': name})(), suite='api-tests')
+
+                            if group and group != 'system' and not self.port.get_option('fully_parallel'):
+                                pool.do(run_shard, name, *tests, group=group)
+                            else:
+                                pool.do(run_shard, name, *tests)
+                        pool.wait()
+
+            # Run system tests after all non-system tests complete (unless in cross-test mode)
+            if system_shards and not self.port.get_option('cross_test_with'):
                 with TaskPool(
                     workers=1,  # System tests run with single worker to avoid conflicts
                     mutually_exclusive_groups=[],
@@ -202,6 +302,8 @@ class Runner(object):
                         pool.do(run_shard, name, *tests)
 
                     pool.wait()
+            elif self.port.get_option('cross_test_with'):
+                _log.info('Cross-test mode: skipping all system shard execution')
 
         finally:
             server_process_logger.setLevel(original_level)
