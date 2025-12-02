@@ -40,6 +40,7 @@ FrameInfoData legacyEmptyFrameInfo(WebCore::ResourceRequest&& request)
         WTFMove(request),
         WebCore::SecurityOriginData::createOpaque(),
         String { },
+        String { },
         WebCore::generateFrameIdentifier(),
         std::nullopt,
         std::nullopt,

@@ -27,6 +27,7 @@
 #include "WebFoundTextRangeController.h"
 
 #include "PluginView.h"
+#include "WebFrame.h"
 #include "WebPage.h"
 #include <WebCore/BoundaryPointInlines.h>
 #include <WebCore/CharacterRange.h>
@@ -54,6 +55,7 @@
 #include <WebCore/TextIterator.h>
 #include <wtf/Scope.h>
 #include <wtf/StdLibExtras.h>
+#include <wtf/TypeCasts.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebKit {
@@ -111,7 +113,7 @@ void WebFoundTextRangeController::findTextRangesForStringMatches(const String& s
 
             Vector<WebFoundTextRange::PDFData> pdfMatches = pluginView->findTextMatches(string, core(options));
             for (auto& pdfMatch : pdfMatches)
-                foundTextRanges.append(WebFoundTextRange { pdfMatch, frameName.length() ? frameName : emptyAtom(), order });
+                foundTextRanges.append(WebFoundTextRange { pdfMatch, currentFrameName.length() ? currentFrameName : emptyAtom(), order });
         }
     }
 #endif
@@ -494,7 +496,7 @@ Vector<WebCore::FloatRect> WebFoundTextRangeController::rectsForTextMatchesInRec
                 if (style != FindDecorationStyle::Found)
                     continue;
 
-                if (range.frameIdentifier != frameName)
+                if (range.uniqueFrameName != frameName)
                     continue;
 
                 if (auto* pdfData = std::get_if<WebFoundTextRange::PDFData>(&range.data))
@@ -527,14 +529,13 @@ Vector<WebCore::FloatRect> WebFoundTextRangeController::rectsForTextMatchesInRec
 
 WebCore::LocalFrame* WebFoundTextRangeController::frameForFoundTextRange(const WebFoundTextRange& range) const
 {
-    RefPtr mainFrame = protectedWebPage()->protectedCorePage()->localMainFrame();
-    if (!mainFrame)
-        return nullptr;
+    Ref mainFrame = protectedWebPage()->protectedCorePage()->mainFrame();
 
-    if (range.frameIdentifier.isEmpty())
-        return mainFrame.unsafeGet();
+    if (range.uniqueFrameName.isEmpty())
+        return dynamicDowncast<WebCore::LocalFrame>(mainFrame.ptr());
 
-    return dynamicDowncast<WebCore::LocalFrame>(mainFrame->tree().findByUniqueName(AtomString { range.frameIdentifier }, *mainFrame));
+    RefPtr foundFrame = mainFrame->tree().findByUniqueName(AtomString { range.uniqueFrameName }, mainFrame);
+    return dynamicDowncast<WebCore::LocalFrame>(foundFrame.get());
 }
 
 WebCore::Document* WebFoundTextRangeController::documentForFoundTextRange(const WebFoundTextRange& range) const

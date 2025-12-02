@@ -30,6 +30,7 @@ struct WebKit::FrameInfoData {
     WebCore::ResourceRequest request;
     WebCore::SecurityOriginData securityOrigin;
     String frameName;
+    String uniqueName;
     WebCore::FrameIdentifier frameID;
     Markable<WebKit::WebPageProxyIdentifier> webPageProxyID;
     Markable<WebCore::FrameIdentifier> parentFrameID;

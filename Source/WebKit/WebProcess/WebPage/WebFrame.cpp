@@ -321,6 +321,7 @@ FrameInfoData WebFrame::info(WithCertificateInfo withCertificateInfo) const
         ResourceRequest(url()),
         SecurityOriginData::fromFrame(coreLocalFrame.get()),
         coreFrame ? coreFrame->tree().specifiedName().string() : String(),
+        coreFrame ? coreFrame->tree().uniqueName() : String(),
         frameID(),
         page ? std::optional { page->webPageProxyIdentifier() } : std::nullopt,
         parent ? std::optional { parent->frameID() } : std::nullopt,
