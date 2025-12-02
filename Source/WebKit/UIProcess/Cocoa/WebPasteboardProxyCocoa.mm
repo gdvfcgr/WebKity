@@ -93,7 +93,15 @@ std::optional<IPC::AsyncReplyID> WebPasteboardProxy::grantAccessToCurrentData(We
         return std::nullopt;
     }
     auto processIdentifier = process.coreProcessIdentifier();
-    return process.protectedWebsiteDataStore()->protectedNetworkProcess()->sendWithAsyncReply(Messages::NetworkProcess::AllowFilesAccessFromWebProcess(processIdentifier, paths), WTFMove(completionHandler));
+    RefPtr dataStore = process.websiteDataStore();
+    RefPtr networkProcess = dataStore->networkProcess();
+    networkProcess->addAllowedFilePaths(process, paths);
+
+    if (!networkProcess->hasConnection()) {
+        completionHandler();
+        return std::nullopt;
+    }
+    return networkProcess->sendWithAsyncReply(Messages::NetworkProcess::AllowFilesAccessFromWebProcess(processIdentifier, paths), WTFMove(completionHandler));
 }
 
 void WebPasteboardProxy::grantAccess(WebProcessProxy& process, const String& pasteboardName, PasteboardAccessType type)
