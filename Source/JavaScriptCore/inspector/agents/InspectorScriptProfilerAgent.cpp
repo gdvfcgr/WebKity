@@ -44,7 +44,7 @@ InspectorScriptProfilerAgent::InspectorScriptProfilerAgent(AgentContext& context
     : InspectorAgentBase("ScriptProfiler"_s)
     , m_frontendDispatcher(makeUniqueRef<ScriptProfilerFrontendDispatcher>(context.frontendRouter))
     , m_backendDispatcher(ScriptProfilerBackendDispatcher::create(context.backendDispatcher, this))
-    , m_environment(context.environment)
+    , m_environment(context.environment.ptr())
 {
 }
 
@@ -56,11 +56,15 @@ void InspectorScriptProfilerAgent::didCreateFrontendAndBackend()
 
 void InspectorScriptProfilerAgent::willDestroyFrontendAndBackend(DisconnectReason)
 {
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return;
+
     // Stop tracking without sending results.
     if (m_tracking) {
         m_tracking = false;
         m_activeEvaluateScript = false;
-        m_environment.debugger()->setProfilingClient(nullptr);
+        environment->debugger()->setProfilingClient(nullptr);
 
         // Stop sampling without processing the samples.
         stopSamplingWhenDisconnecting();
@@ -74,11 +78,15 @@ Protocol::ErrorStringOr<void> InspectorScriptProfilerAgent::startTracking(std::o
 
     m_tracking = true;
 
-    auto& stopwatch = m_environment.executionStopwatch();
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return makeUnexpected("No environment"_s);
+
+    auto& stopwatch = environment->executionStopwatch();
 
 #if ENABLE(SAMPLING_PROFILER)
     if (includeSamples && *includeSamples) {
-        VM& vm = m_environment.debugger()->vm();
+        VM& vm = environment->debugger()->vm();
         SamplingProfiler& samplingProfiler = vm.ensureSamplingProfiler(stopwatch);
 
         Locker locker { samplingProfiler.getLock() };
@@ -91,7 +99,7 @@ Protocol::ErrorStringOr<void> InspectorScriptProfilerAgent::startTracking(std::o
     UNUSED_PARAM(includeSamples);
 #endif // ENABLE(SAMPLING_PROFILER)
 
-    m_environment.debugger()->setProfilingClient(this);
+    environment->debugger()->setProfilingClient(this);
 
     m_frontendDispatcher->trackingStart(stopwatch.elapsedTime().seconds());
 
@@ -103,10 +111,14 @@ Protocol::ErrorStringOr<void> InspectorScriptProfilerAgent::stopTracking()
     if (!m_tracking)
         return { };
 
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return makeUnexpected("No environment"_s);
+
     m_tracking = false;
     m_activeEvaluateScript = false;
 
-    m_environment.debugger()->setProfilingClient(nullptr);
+    environment->debugger()->setProfilingClient(nullptr);
 
     trackingComplete();
 
@@ -122,22 +134,30 @@ Seconds InspectorScriptProfilerAgent::willEvaluateScript()
 {
     m_activeEvaluateScript = true;
 
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return { };
+
 #if ENABLE(SAMPLING_PROFILER)
     if (m_enabledSamplingProfiler) {
-        SamplingProfiler* samplingProfiler = m_environment.debugger()->vm().samplingProfiler();
+        SamplingProfiler* samplingProfiler = environment->debugger()->vm().samplingProfiler();
         RELEASE_ASSERT(samplingProfiler);
         samplingProfiler->noticeCurrentThreadAsJSCExecutionThread();
     }
 #endif
 
-    return m_environment.executionStopwatch().elapsedTime();
+    return environment->executionStopwatch().elapsedTime();
 }
 
 void InspectorScriptProfilerAgent::didEvaluateScript(Seconds startTime, ProfilingReason reason)
 {
     m_activeEvaluateScript = false;
 
-    Seconds endTime = m_environment.executionStopwatch().elapsedTime();
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return;
+
+    Seconds endTime = environment->executionStopwatch().elapsedTime();
 
     addEvent(startTime, endTime, reason);
 }
@@ -210,11 +230,15 @@ static Ref<Protocol::ScriptProfiler::Samples> buildSamples(VM& vm, Vector<Sampli
 
 void InspectorScriptProfilerAgent::trackingComplete()
 {
-    auto stopwatchTimestamp = m_environment.executionStopwatch().elapsedTime().seconds();
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return;
+
+    auto stopwatchTimestamp = environment->executionStopwatch().elapsedTime().seconds();
 
 #if ENABLE(SAMPLING_PROFILER)
     if (m_enabledSamplingProfiler) {
-        VM& vm = m_environment.debugger()->vm();
+        VM& vm = environment->debugger()->vm();
         JSLockHolder lock(vm);
         DeferGC deferGC(vm); // This is required because we will have raw pointers into the heap after we releaseStackTraces().
         SamplingProfiler* samplingProfiler = vm.samplingProfiler();
@@ -243,7 +267,11 @@ void InspectorScriptProfilerAgent::stopSamplingWhenDisconnecting()
     if (!m_enabledSamplingProfiler)
         return;
 
-    VM& vm = m_environment.debugger()->vm();
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return;
+
+    VM& vm = environment->debugger()->vm();
     JSLockHolder lock(vm);
     SamplingProfiler* samplingProfiler = vm.samplingProfiler();
     RELEASE_ASSERT(samplingProfiler);

@@ -39,9 +39,13 @@ class WebInjectedScriptManager final : public Inspector::InjectedScriptManager {
     WTF_MAKE_TZONE_ALLOCATED(WebInjectedScriptManager);
 public:
     WebInjectedScriptManager(Inspector::InspectorEnvironment&, Ref<Inspector::InjectedScriptHost>&&);
+
     ~WebInjectedScriptManager() override = default;
 
     const RefPtr<CommandLineAPIHost>& commandLineAPIHost() const { return m_commandLineAPIHost; }
+
+    void addClient();
+    void removeClient();
 
     void connect() override;
     void disconnect() override;
@@ -53,6 +57,7 @@ private:
     void didCreateInjectedScript(const Inspector::InjectedScript&) override;
 
     RefPtr<CommandLineAPIHost> m_commandLineAPIHost;
+    int m_clientCount { 0 };
 };
 
 } // namespace WebCore

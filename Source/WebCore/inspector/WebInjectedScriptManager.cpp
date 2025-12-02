@@ -30,6 +30,7 @@
 #include "Document.h"
 #include "JSExecState.h"
 #include "LocalDOMWindow.h"
+#include <wtf/Assertions.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -43,6 +44,21 @@ WebInjectedScriptManager::WebInjectedScriptManager(InspectorEnvironment& environ
 {
 }
 
+void WebInjectedScriptManager::addClient()
+{
+    ++m_clientCount;
+    if (m_clientCount == 1)
+        connect();
+}
+
+void WebInjectedScriptManager::removeClient()
+{
+    ASSERT(m_clientCount > 0);
+    --m_clientCount;
+    if (!m_clientCount)
+        disconnect();
+}
+
 void WebInjectedScriptManager::connect()
 {
     InjectedScriptManager::connect();
@@ -54,10 +70,7 @@ void WebInjectedScriptManager::disconnect()
 {
     InjectedScriptManager::disconnect();
 
-    if (m_commandLineAPIHost) {
-        m_commandLineAPIHost->disconnect();
-        m_commandLineAPIHost = nullptr;
-    }
+    m_commandLineAPIHost = nullptr;
 }
 
 void WebInjectedScriptManager::discardInjectedScripts()

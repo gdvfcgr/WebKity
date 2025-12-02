@@ -392,6 +392,10 @@ Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::Runtime::RemoteObjec
 
 Inspector::Protocol::ErrorStringOr<void> InspectorAnimationAgent::startTracking()
 {
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return makeUnexpected("No environment"_s);
+
     Ref agents = m_instrumentingAgents.get();
     if (agents->trackingAnimationAgent() == this)
         return { };
@@ -400,13 +404,17 @@ Inspector::Protocol::ErrorStringOr<void> InspectorAnimationAgent::startTracking(
 
     ASSERT(m_trackedStyleOriginatedAnimationData.isEmpty());
 
-    m_frontendDispatcher->trackingStart(m_environment.executionStopwatch().elapsedTime().seconds());
+    m_frontendDispatcher->trackingStart(environment->executionStopwatch().elapsedTime().seconds());
 
     return { };
 }
 
 Inspector::Protocol::ErrorStringOr<void> InspectorAnimationAgent::stopTracking()
 {
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return makeUnexpected("No environment"_s);
+
     Ref agents = m_instrumentingAgents.get();
     if (agents->trackingAnimationAgent() != this)
         return { };
@@ -415,7 +423,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorAnimationAgent::stopTracking()
 
     m_trackedStyleOriginatedAnimationData.clear();
 
-    m_frontendDispatcher->trackingComplete(m_environment.executionStopwatch().elapsedTime().seconds());
+    m_frontendDispatcher->trackingComplete(environment->executionStopwatch().elapsedTime().seconds());
 
     return { };
 }
@@ -429,6 +437,10 @@ static bool isDelayed(const ComputedEffectTiming& computedTiming)
 
 void InspectorAnimationAgent::willApplyKeyframeEffect(const Styleable& target, KeyframeEffect& keyframeEffect, const ComputedEffectTiming& computedTiming)
 {
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return;
+
     auto* animation = keyframeEffect.animation();
     RefPtr styleOriginatedAnimation = dynamicDowncast<StyleOriginatedAnimation>(animation);
     if (!styleOriginatedAnimation)
@@ -490,7 +502,7 @@ void InspectorAnimationAgent::willApplyKeyframeEffect(const Styleable& target, K
             ASSERT_NOT_REACHED();
     }
 
-    m_frontendDispatcher->trackingUpdate(m_environment.executionStopwatch().elapsedTime().seconds(), WTFMove(event));
+    m_frontendDispatcher->trackingUpdate(environment->executionStopwatch().elapsedTime().seconds(), WTFMove(event));
 }
 
 void InspectorAnimationAgent::didChangeWebAnimationName(WebAnimation& animation)
@@ -676,12 +688,16 @@ void InspectorAnimationAgent::stopTrackingStyleOriginatedAnimation(StyleOriginat
     if (!data)
         return;
 
+    CheckedPtr environment = m_environment.get();
+    if (!environment)
+        return;
+
     if (data->lastComputedTiming.phase != AnimationEffectPhase::After && data->lastComputedTiming.phase != AnimationEffectPhase::Idle) {
         auto event = Inspector::Protocol::Animation::TrackingUpdate::create()
             .setTrackingAnimationId(data->trackingAnimationId)
             .setAnimationState(Inspector::Protocol::Animation::AnimationState::Canceled)
             .release();
-        m_frontendDispatcher->trackingUpdate(m_environment.executionStopwatch().elapsedTime().seconds(), WTFMove(event));
+        m_frontendDispatcher->trackingUpdate(environment->executionStopwatch().elapsedTime().seconds(), WTFMove(event));
     }
 }
 
