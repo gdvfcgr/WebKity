@@ -62,10 +62,6 @@ template<typename F, typename Op> void forAllChildren(const Op& root, const F& f
         {
             functor(root);
         }
-        void operator()(const double& root)
-        {
-            functor(root);
-        }
         void operator()(const Random::Fixed& root)
         {
             functor(root);
