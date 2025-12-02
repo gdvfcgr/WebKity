@@ -2371,14 +2371,22 @@ sub buildXCodeProject($$@)
     return system "xcodebuild", "-project", "$project.xcodeproj", @extraOptions;
 }
 
-sub buildXcodeScheme($$@)
+sub buildXcodeScheme($$$@)
 {
-    my ($scheme, $clean, @extraOptions) = @_;
+    my ($scheme, $clean, $outputFilter, @extraOptions) = @_;
+
     if ($clean) {
         push @extraOptions, "clean";
     }
 
-    return system "xcodebuild", "-scheme", $scheme, @extraOptions;
+    unless ($outputFilter) {
+        return system "xcodebuild", "-scheme", $scheme, @extraOptions;
+    }
+
+    my $commandString = join(' ', "xcodebuild", "-scheme", "'$scheme'", @extraOptions) . " " . $outputFilter;
+
+    system('bash', '-o', 'pipefail', '-c', $commandString);
+    return $?;
 }
 
 sub getVisualStudioToolset()
