@@ -1,0 +1,4 @@
+
+
+PASS about:blank cookie access should not crash with site isolation
+

@@ -1,0 +1,4 @@
+
+
+PASS about:blank iframe inherits SecurityOrigin from cross-origin parent with site isolation
+

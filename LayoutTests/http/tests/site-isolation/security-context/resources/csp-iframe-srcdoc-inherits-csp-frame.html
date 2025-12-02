@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta http-equiv="Content-Security-Policy" content="img-src 'none'">
+<title>Cross-origin frame with CSP that creates about:srcdoc child</title>
+</head>
+<body>
+<script>
+// This frame is loaded from http://127.0.0.1:8000 with CSP: img-src 'none'
+// It creates an about:srcdoc child iframe
+// The about:srcdoc child should inherit the CSP
+// We test this by trying to load an image in the about:srcdoc child
+// If CSP is inherited, the image load will fail (onerror), otherwise it will succeed (onload)
+
+var srcdocFrame = document.createElement('iframe');
+
+// srcdoc contains an image with onerror/onload handlers
+srcdocFrame.srcdoc = '<html><body>' +
+    '<img src="http://127.0.0.1:8000/security/resources/abe.png" ' +
+    'onerror="parent.postMessage({type:\'image-blocked\'}, \'*\')" ' +
+    'onload="parent.postMessage({type:\'image-loaded\'}, \'*\')">' +
+    '</body></html>';
+
+// Listen for messages from srcdoc
+window.addEventListener('message', function(e) {
+    if (e.data.type === 'image-blocked') {
+        // Image was blocked - CSP was inherited correctly!
+        window.top.postMessage({
+            type: 'csp-srcdoc-inheritance-test-result',
+            cspViolationDetected: true,
+            violationDocumentURI: 'about:srcdoc'
+        }, '*');
+    } else if (e.data.type === 'image-loaded') {
+        // Image loaded - CSP was NOT inherited!
+        window.top.postMessage({
+            type: 'csp-srcdoc-inheritance-test-result',
+            cspViolationDetected: false,
+            violationDocumentURI: 'Image loaded - CSP not inherited'
+        }, '*');
+    }
+});
+
+document.body.appendChild(srcdocFrame);
+</script>
+</body>
+</html>

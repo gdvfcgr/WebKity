@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Cross-origin frame that creates about:srcdoc child</title>
+</head>
+<body>
+<script>
+// This frame is loaded from http://127.0.0.1:8000
+// It creates an about:srcdoc child iframe
+// The about:srcdoc child should inherit this frame's origin (http://127.0.0.1:8000)
+
+var srcdocFrame = document.createElement('iframe');
+srcdocFrame.srcdoc = '<html><body><p>srcdoc content</p><script>parent.postMessage({srcdocLoaded: true, origin: window.origin}, "*");<\/script></body></html>';
+
+var parentOrigin = window.origin;
+
+window.addEventListener('message', function(e) {
+    if (e.data.srcdocLoaded) {
+        var srcdocOrigin = e.data.origin;
+        var success = (srcdocOrigin === parentOrigin);
+
+        // Send results to parent window (the test page on localhost:8000)
+        window.parent.postMessage({
+            type: 'srcdoc-origin-test-result',
+            success: success,
+            parentOrigin: parentOrigin,
+            srcdocOrigin: srcdocOrigin
+        }, '*');
+    }
+});
+
+document.body.appendChild(srcdocFrame);
+</script>
+</body>
+</html>

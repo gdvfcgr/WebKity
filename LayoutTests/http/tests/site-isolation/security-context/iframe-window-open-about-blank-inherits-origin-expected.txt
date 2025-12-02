@@ -1,0 +1,4 @@
+
+
+PASS about:blank from iframe window.open() inherits SecurityOrigin from cross-origin iframe with site isolation
+
