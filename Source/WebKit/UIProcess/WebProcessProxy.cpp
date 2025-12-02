@@ -1384,7 +1384,7 @@ void WebProcessProxy::didBecomeUnresponsive()
     auto isResponsiveCallbacks = WTFMove(m_isResponsiveCallbacks);
 
     for (Ref page : pages())
-        page->processDidBecomeUnresponsive();
+        page->processDidBecomeUnresponsive(*this);
 
     bool isWebProcessResponsive = false;
     for (auto& callback : isResponsiveCallbacks)
@@ -1404,7 +1404,7 @@ void WebProcessProxy::didBecomeResponsive()
     m_isResponsive = NoOrMaybe::Maybe;
 
     for (Ref page : pages())
-        page->processDidBecomeResponsive();
+        page->processDidBecomeResponsive(*this);
 }
 
 void WebProcessProxy::willChangeIsResponsive()
