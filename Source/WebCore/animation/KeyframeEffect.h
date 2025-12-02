@@ -193,6 +193,8 @@ public:
 
     WebAnimationType animationType() const { return m_animationType; }
 
+    unsigned numberOfStyleUpdatesForTesting() const { return m_numberOfStyleUpdatesForTesting; }
+
 #if ENABLE(THREADED_ANIMATIONS)
     bool canHaveAcceleratedRepresentation() const;
     const AcceleratedEffect* acceleratedRepresentation() const { return m_acceleratedRepresentation.get(); }
@@ -333,6 +335,7 @@ private:
     bool m_animatesSizeAndSizeDependentTransform { false };
     bool m_isAssociatedWithProgressBasedTimeline { false };
     bool m_needsComputedKeyframeOffsetsUpdate { false };
+    unsigned m_numberOfStyleUpdatesForTesting { 0 };
 };
 
 } // namespace WebCore
