@@ -308,13 +308,20 @@ AccessibilityRole AccessibilitySVGObject::determineAccessibilityRole()
     if (m_ariaRole != AccessibilityRole::Unknown)
         return m_ariaRole;
 
-    if (!m_renderer)
+    RefPtr element = this->element();
+    // Handle elements that should maintain semantics with display:contents (no renderer).
+    if (!m_renderer) {
+        if (is<SVGGElement>(element)) {
+            if (WebCore::hasAccNameAttribute(*element) || hasTitleOrDescriptionChild() || canSetFocusAttribute())
+                return AccessibilityRole::Group;
+            return AccessibilityRole::Generic;
+        }
         return AccessibilityRole::Unknown;
+    }
 
     if (isAccessibilitySVGRoot())
         return AccessibilityRole::Generic;
 
-    RefPtr element = this->element();
     if (m_renderer->isRenderOrLegacyRenderSVGShape() || m_renderer->isRenderOrLegacyRenderSVGPath() || m_renderer->isRenderOrLegacyRenderSVGImage() || is<SVGUseElement>(element))
         return AccessibilityRole::Image;
     if (m_renderer->isRenderOrLegacyRenderSVGForeignObject())
