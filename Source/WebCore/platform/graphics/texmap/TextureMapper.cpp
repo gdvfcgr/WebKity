@@ -500,6 +500,32 @@ void TextureMapper::drawTexture(const BitmapTexture& texture, const FloatRect& t
 
     SetForScope filterOperation(data().filterOperation, texture.filterOperation());
 
+    // For tiled textures, physical size may be larger than logical size.
+    // Adjust texture coordinates to sample only the logical region.
+    if (texture.size() != texture.physicalSize()) [[unlikely]] {
+        drawTextureWithPhysicalSize(texture, targetRect, matrix, opacity, allEdgesExposed);
+        return;
+    }
+
+    drawTexture(texture.id(), texture.colorConvertFlags() | (texture.isOpaque() ? OptionSet<TextureMapperFlags> { } : TextureMapperFlags::ShouldBlend), targetRect, matrix, opacity, allEdgesExposed);
+}
+
+void TextureMapper::drawTextureWithPhysicalSize(const BitmapTexture& texture, const FloatRect& targetRect, const TransformationMatrix& matrix, float opacity, AllEdgesExposed allEdgesExposed)
+{
+    // When physical size differs from logical size (e.g., super-tiled textures aligned to 64x64),
+    // we need to adjust UV coordinates to sample only the logical region of the texture.
+    const auto& logicalSize = texture.size();
+    const auto& physicalSize = texture.physicalSize();
+
+    float scaleX = static_cast<float>(logicalSize.width()) / physicalSize.width();
+    float scaleY = static_cast<float>(logicalSize.height()) / physicalSize.height();
+
+    // Temporarily adjust pattern transform to scale UV coordinates.
+    TransformationMatrix adjustedPatternTransform = patternTransform();
+    adjustedPatternTransform.scaleNonUniform(scaleX, scaleY);
+
+    SetForScope patternTransformScope(m_patternTransform, adjustedPatternTransform);
+
     drawTexture(texture.id(), texture.colorConvertFlags() | (texture.isOpaque() ? OptionSet<TextureMapperFlags> { } : TextureMapperFlags::ShouldBlend), targetRect, matrix, opacity, allEdgesExposed);
 }
 

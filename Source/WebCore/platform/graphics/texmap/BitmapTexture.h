@@ -76,6 +76,7 @@ public:
     WEBCORE_EXPORT ~BitmapTexture();
 
     const IntSize& size() const { return m_size; };
+    const IntSize& physicalSize() const { return m_physicalSize; }
     OptionSet<Flags> flags() const { return m_flags; }
     bool isOpaque() const { return !m_flags.contains(Flags::SupportsAlpha); }
 
@@ -123,6 +124,7 @@ private:
 
     OptionSet<Flags> m_flags;
     IntSize m_size;
+    IntSize m_physicalSize;
     GLuint m_id { 0 };
     GLuint m_fbo { 0 };
     GLuint m_depthBufferObject { 0 };
