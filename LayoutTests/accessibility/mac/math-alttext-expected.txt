@@ -1,9 +1,9 @@
 Fe
 1
 -
-x
+𝑥
 Co
-x
+𝑥
 Sb
 2
 This tests that a math element will be exposed like an ARIA math element.

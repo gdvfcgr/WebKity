@@ -10,11 +10,11 @@ AXRole: AXMath
     AXRole: AXStatic AXValue: *
     AXRole: AXGroup
         AXRole: AXStatic AXValue: (
-        AXRole: AXStatic AXValue: x
+        AXRole: AXStatic AXValue: 𝑥
         AXRole: AXStatic AXValue: ,
-        AXRole: AXStatic AXValue: y
+        AXRole: AXStatic AXValue: 𝑦
         AXRole: AXStatic AXValue: ;
-        AXRole: AXStatic AXValue: z
+        AXRole: AXStatic AXValue: 𝑧
         AXRole: AXStatic AXValue: ]
 PASS successfullyParsed is true
 

@@ -16,15 +16,15 @@ AXRole: AXGroup AXSubrole: AXDocumentMath AXValue:
         AXRole: AXGroup AXSubrole: AXMathFenceOperator AXValue:
             AXRole: AXStaticText AXSubrole:  AXValue: (
         AXRole: AXGroup AXSubrole: AXMathIdentifier AXValue:
-            AXRole: AXStaticText AXSubrole:  AXValue: x
+            AXRole: AXStaticText AXSubrole:  AXValue: �
         AXRole: AXGroup AXSubrole: AXMathSeparatorOperator AXValue:
             AXRole: AXStaticText AXSubrole:  AXValue: ,
         AXRole: AXGroup AXSubrole: AXMathIdentifier AXValue:
-            AXRole: AXStaticText AXSubrole:  AXValue: y
+            AXRole: AXStaticText AXSubrole:  AXValue: �
         AXRole: AXGroup AXSubrole: AXMathSeparatorOperator AXValue:
             AXRole: AXStaticText AXSubrole:  AXValue: ;
         AXRole: AXGroup AXSubrole: AXMathIdentifier AXValue:
-            AXRole: AXStaticText AXSubrole:  AXValue: z
+            AXRole: AXStaticText AXSubrole:  AXValue: �
         AXRole: AXGroup AXSubrole: AXMathFenceOperator AXValue:
             AXRole: AXStaticText AXSubrole:  AXValue: ]
 PASS successfullyParsed is true

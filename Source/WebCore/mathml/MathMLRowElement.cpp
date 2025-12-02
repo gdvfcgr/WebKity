@@ -74,9 +74,9 @@ RenderPtr<RenderElement> MathMLRowElement::createElementRenderer(RenderStyle&& s
     return createRenderer<RenderMathMLRow>(RenderObject::Type::MathMLRow, *this, WTFMove(style));
 }
 
-bool MathMLRowElement::acceptsMathVariantAttribute()
+bool MathMLRowElement::acceptsLegacyMathVariantAttribute()
 {
-    return hasTagName(mstyleTag);
+    return !document().settings().coreMathMLEnabled() && hasTagName(mstyleTag);
 }
 
 }

@@ -40,6 +40,7 @@
 #include "RenderIterator.h"
 #include "RenderObjectInlines.h"
 #include "RenderStyleInlines.h"
+#include "Settings.h"
 #include <wtf/StdLibExtras.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -75,6 +76,9 @@ void RenderMathMLToken::updateTokenContent()
 void RenderMathMLToken::computePreferredLogicalWidths()
 {
     ASSERT(needsPreferredLogicalWidthsUpdate());
+
+    if (document().settings().cssTextTransformMathAutoEnabled())
+        return RenderMathMLBlock::computePreferredLogicalWidths();
 
     if (m_mathVariantGlyphDirty)
         updateMathVariantGlyph();

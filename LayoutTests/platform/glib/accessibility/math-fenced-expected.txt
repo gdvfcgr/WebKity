@@ -8,9 +8,9 @@ AXRole: AXMath
         AXRole: AXStatic AXValue: {
         AXRole: AXStatic AXValue: 2
         AXRole: AXStatic AXValue: ,
-        AXRole: AXStatic AXValue: a
+        AXRole: AXStatic AXValue: 𝑎
         AXRole: AXStatic AXValue: ;
-        AXRole: AXStatic AXValue: e
+        AXRole: AXStatic AXValue: 𝑒
         AXRole: AXStatic AXValue: }
 PASS successfullyParsed is true
 
