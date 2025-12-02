@@ -28,12 +28,16 @@
 
 @class UIEditMenuInteraction;
 @class UITextEffectsWindow;
+@class WebKitTestRunnerDraggingInfo;
 
 @interface WKWebView(SpellChecking)
 - (IBAction)toggleContinuousSpellChecking:(id)sender;
 @end
 
-@interface TestRunnerWKWebView : WKWebView
+@interface TestRunnerWKWebView : WKWebView {
+@private
+    int _draggingSequenceNumber;
+}
 
 #if PLATFORM(IOS_FAMILY)
 
@@ -94,6 +98,7 @@
 @property (nonatomic, copy) void (^didHideContactPickerCallback)(void);
 @property (nonatomic, retain, setter=_setStableStateOverride:) NSNumber *_stableStateOverride;
 @property (nonatomic, setter=_setScrollingUpdatesDisabledForTesting:) BOOL _scrollingUpdatesDisabledForTesting;
+@property (nonatomic, retain) WebKitTestRunnerDraggingInfo *_currentDraggingInfo;
 
 #if ENABLE(MODEL_ELEMENT_IMMERSIVE)
 @property (nonatomic, assign) BOOL shouldAcceptImmersiveEnvironmentRequests;

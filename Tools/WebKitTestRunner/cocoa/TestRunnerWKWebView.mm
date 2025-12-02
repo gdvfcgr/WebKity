@@ -38,6 +38,7 @@
 #import <wtf/SoftLinking.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 #import <wtf/darwin/DispatchExtras.h>
+#import <wtf/text/TextStreamCocoa.h>
 
 #if ENABLE(MODEL_ELEMENT_IMMERSIVE)
 #import <WebKit/_WKImmersiveEnvironmentDelegate.h>
@@ -110,8 +111,38 @@ IGNORE_WARNINGS_BEGIN("deprecated-implementations")
 - (void)dragImage:(NSImage *)anImage at:(NSPoint)viewLocation offset:(NSSize)initialOffset event:(NSEvent *)event pasteboard:(NSPasteboard *)pboard source:(id)sourceObj slideBack:(BOOL)slideFlag
 IGNORE_WARNINGS_END
 {
-    auto draggingInfo = adoptNS([[WebKitTestRunnerDraggingInfo alloc] initWithImage:anImage offset:initialOffset pasteboard:pboard source:sourceObj]);
+    ++_draggingSequenceNumber;
+    RetainPtr draggingInfo = adoptNS([[WebKitTestRunnerDraggingInfo alloc] initWithImage:anImage offset:initialOffset pasteboard:pboard source:sourceObj sequenceNumber:_draggingSequenceNumber]);
+    self._currentDraggingInfo = draggingInfo.get();
+    [self draggingEntered:draggingInfo.get()];
     [self draggingUpdated:draggingInfo.get()];
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+    if (self._currentDraggingInfo) {
+        NSLog(@"[WKWebViewMac mouseDown:] with unexpected _currentDraggingInfo, missing mouseUp?");
+        self._currentDraggingInfo = nil;
+    }
+    [super mouseDown:event];
+}
+
+- (void)mouseUp:(NSEvent *)event
+{
+    if (RetainPtr<WebKitTestRunnerDraggingInfo> draggingInfo = self._currentDraggingInfo) {
+        [self prepareForDragOperation:draggingInfo.get()];
+        [self performDragOperation:draggingInfo.get()];
+        self._currentDraggingInfo = nil;
+    } else
+        [super mouseUp:event];
+}
+
+- (void)mouseDragged:(NSEvent *)event
+{
+    if (RetainPtr<WebKitTestRunnerDraggingInfo> draggingInfo = self._currentDraggingInfo)
+        [self draggingUpdated:draggingInfo.get()];
+    else
+        [super mouseDragged:event];
 }
 #endif
 
