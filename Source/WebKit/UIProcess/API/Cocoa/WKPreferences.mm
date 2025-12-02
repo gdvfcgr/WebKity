@@ -1404,6 +1404,16 @@ static WebCore::EditableLinkBehavior toEditableLinkBehavior(_WKEditableLinkBehav
     protectedPreferences(self)->setSafeBrowsingEnabled(enabled);
 }
 
+- (BOOL)_isDelayModalsUntilSafeBrowsingResultEnabled
+{
+    return protectedPreferences(self)->delayModalsUntilSafeBrowsingResultEnabled();
+}
+
+- (void)_setDelayModalsUntilSafeBrowsingResultEnabled:(BOOL)enabled
+{
+    protectedPreferences(self)->setDelayModalsUntilSafeBrowsingResultEnabled(enabled);
+}
+
 - (void)_setVideoQualityIncludesDisplayCompositingEnabled:(BOOL)videoQualityIncludesDisplayCompositingEnabled
 {
     protectedPreferences(self)->setVideoQualityIncludesDisplayCompositingEnabled(videoQualityIncludesDisplayCompositingEnabled);
